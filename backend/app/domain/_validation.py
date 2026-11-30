@@ -1,0 +1,40 @@
+from datetime import UTC, date, datetime
+from uuid import UUID
+
+
+def require_uuid(value: UUID, field: str) -> None:
+    """Проверяет, что идентификатор передан как объект UUID."""
+
+    if not isinstance(value, UUID):
+        raise ValueError(f"{field} must be a UUID")
+
+
+def require_text(value: str, field: str) -> None:
+    """Требует строку с хотя бы одним непробельным символом."""
+
+    if not isinstance(value, str) or not value.strip():
+        raise ValueError(f"{field} must contain text")
+
+
+def require_tags(tags: tuple[str, ...]) -> None:
+    """Проверяет, что теги заданы неизменяемым кортежем непустых строк."""
+
+    if not isinstance(tags, tuple):
+        raise ValueError("tags must be a tuple")
+    for tag in tags:
+        require_text(tag, "tag")
+
+
+def require_date(value: date, field: str) -> None:
+    """Принимает календарную дату без компонента времени."""
+
+    if not isinstance(value, date) or isinstance(value, datetime):
+        raise ValueError(f"{field} must be a calendar date")
+
+
+def as_utc(value: datetime, field: str) -> datetime:
+    """Приводит момент с часовым поясом к UTC и отклоняет наивное время."""
+
+    if not isinstance(value, datetime) or value.utcoffset() is None:
+        raise ValueError(f"{field} must be a timezone-aware datetime")
+    return value.astimezone(UTC)

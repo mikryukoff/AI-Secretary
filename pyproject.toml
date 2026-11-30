@@ -12,6 +12,7 @@ dependencies = [
     "pydantic>=2.12.5",
     "python-dotenv>=1.0.1",
     "sqlalchemy[asyncio]>=2.0.45",
+    "tzdata; sys_platform == 'win32'",
     "uvicorn>=0.40.0",
 ]
 

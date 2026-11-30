@@ -4,7 +4,7 @@ AI-Secretary проектируется как локальный помощни
 
 ## Состояние проекта
 
-В SEC-003 работает инфраструктурный контур Foundation. FastAPI запускается на Windows, PostgreSQL — из отдельного Compose-проекта `ai-secretary`. Предметные сущности, операции над записями и аутентификация владельца запланированы в последующих задачах. [Перечень переноса из Common](docs/iterations/01-common-transfer.md)
+Инфраструктурный контур SEC-003 запускает FastAPI на Windows и PostgreSQL в Compose-проекте `ai-secretary`. В SEC-004 добавлены модели `User`, `Task`, `Idea`, `Note` и `Plan` в `backend/app/domain/`. Их инварианты и правила дедлайнов проверяются модульными тестами. Хранение предметных записей и прикладные сценарии запланированы в следующих задачах. [Перечень переноса из Common](docs/iterations/01-common-transfer.md)
 
 ## Запуск на Windows
 
