@@ -14,6 +14,7 @@
 | `backend/app/main.py`, `backend/app/api/` | Точка входа, HTTP, DI, liveness и readiness |
 | `backend/app/{application,config,infrastructure,shared}/` | Readiness, настройки, async-доступ к БД, ошибки и логи |
 | `backend/app/infrastructure/db/models.py` | ORM-модели и метаданные для Alembic |
+| `backend/app/infrastructure/repositories/` | Асинхронное создание и чтение доменных записей |
 | `backend/alembic/`, `backend/tests/` | Миграции `vector` и предметной схемы, проверки приложения и БД |
 | `backend/app/domain/` | Модели владельца, задач и памяти, доменные инварианты и `Clock` |
 | `backend/app/security/` | Планируемая аутентификация |

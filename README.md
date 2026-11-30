@@ -4,7 +4,7 @@ AI-Secretary проектируется как локальный помощни
 
 ## Состояние проекта
 
-Инфраструктурный контур SEC-003 запускает FastAPI на Windows и PostgreSQL в Compose-проекте `ai-secretary`. В SEC-004 добавлены модели `User`, `Task`, `Idea`, `Note` и `Plan` в `backend/app/domain/`. В SEC-005 для них добавлены ORM и схема PostgreSQL. Репозитории и прикладные сценарии относятся к следующим задачам. [Перечень переноса из Common](docs/iterations/01-common-transfer.md)
+Инфраструктурный контур SEC-003 запускает FastAPI на Windows и PostgreSQL в Compose-проекте `ai-secretary`. В SEC-004 добавлены модели `User`, `Task`, `Idea`, `Note` и `Plan`, в SEC-005 — ORM и схема PostgreSQL, в SEC-006 — асинхронные репозитории. Прикладные сценарии относятся к SEC-007. [Перечень переноса из Common](docs/iterations/01-common-transfer.md)
 
 ## Запуск на Windows
 
@@ -42,6 +42,12 @@ docker compose exec -T db psql -U secretary -d secretary -c "SELECT extversion F
 На пустой БД команда `upgrade head` сначала устанавливает `vector` ревизией `0001_enable_vector`, затем создаёт таблицы `users`, `tasks`, `ideas`, `notes` и `plans` ревизией `0002_domain`. Модели и метаданные Alembic находятся в `backend/app/infrastructure/db/models.py`. Первичные и внешние ключи предметных сущностей используют UUID.
 
 Составной внешний ключ `tasks(plan_id, user_id)` разрешает задаче ссылаться на план её владельца. PostgreSQL проверяет взаимоисключение дедлайнов и согласованность статуса с временем завершения. ORM при `flush` проверяет предыдущую версию записи и повышает её при успешном изменении. [Подробности схемы](docs/architecture.md#предметная-модель)
+
+## Репозитории
+
+В `backend/app/infrastructure/repositories/` профиль владельца создаётся и читается по UUID через `UserRepository`. Репозитории задач, идей, заметок и планов возвращают доменные модели. Их `get` и `list_for_owner` фильтруют по UUID владельца в SQL. Списки отсортированы от новых записей к старым, при равном времени используется UUID. Можно задать лимит, а для задач — фильтр по статусу.
+
+`add` вставляет новую запись и выполняет `flush` в переданной `AsyncSession`. Новые задачи, идеи, заметки и планы начинаются с версии 1. Вызывающий код управляет `commit` и `rollback` для всех репозиториев, участвующих в операции.
 
 ## Проверки
 

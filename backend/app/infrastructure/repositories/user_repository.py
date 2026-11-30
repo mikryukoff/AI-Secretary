@@ -1,0 +1,48 @@
+from uuid import UUID
+from zoneinfo import ZoneInfo
+
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from backend.app.domain.user import User
+from backend.app.infrastructure.db.models import UserORM
+
+
+class UserRepository:
+    """Читает и сохраняет профиль владельца в транзакции вызывающего кода."""
+
+    def __init__(self, session: AsyncSession) -> None:
+        """Принимает сессию, общую для операций с владельцем и его записями."""
+
+        self._session = session
+
+    async def add(self, user: User) -> User:
+        """Вставляет профиль владельца и выполняет flush перед возвратом."""
+
+        row = UserORM(
+            id=user.id,
+            timezone=str(user.timezone),
+            telegram_user_id=user.telegram_user_id,
+            briefing_time=user.briefing_time,
+            briefing_enabled=user.briefing_enabled,
+        )
+        self._session.add(row)
+        await self._session.flush()
+        return self._to_domain(row)
+
+    async def get(self, user_id: UUID) -> User | None:
+        """Возвращает профиль по UUID или None при отсутствии владельца."""
+
+        row = await self._session.get(UserORM, user_id)
+        return self._to_domain(row) if row is not None else None
+
+    @staticmethod
+    def _to_domain(row: UserORM) -> User:
+        """Восстанавливает настройки владельца, включая IANA-часовой пояс."""
+
+        return User(
+            id=row.id,
+            timezone=ZoneInfo(row.timezone),
+            telegram_user_id=row.telegram_user_id,
+            briefing_time=row.briefing_time,
+            briefing_enabled=row.briefing_enabled,
+        )

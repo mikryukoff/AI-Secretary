@@ -1,18 +1,15 @@
-from collections.abc import AsyncIterator
 from datetime import UTC, date, datetime, time, timedelta, timezone
 from typing import Any
 from uuid import UUID, uuid4
 
 import pytest
 from sqlalchemy import update
-from sqlalchemy.engine import URL
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm.exc import StaleDataError
 
 from backend.app.domain.memory import IdeaStatus, PlanStatus
 from backend.app.domain.task import TaskPriority, TaskStatus
-from backend.app.infrastructure.db.database import Database
 from backend.app.infrastructure.db.models import (
     Base,
     IdeaORM,
@@ -29,18 +26,6 @@ def test_domain_tables_registered_in_metadata() -> None:
     """Проверяет состав предметных таблиц, доступных для Alembic."""
 
     assert set(Base.metadata.tables) == {"users", "tasks", "ideas", "notes", "plans"}
-
-
-@pytest.fixture
-async def session(postgresql_test_url: URL) -> AsyncIterator[AsyncSession]:
-    """Открывает сессию с откатом незавершённых записей после теста."""
-
-    db = Database(postgresql_test_url)
-    try:
-        async with db.session_factory() as session:
-            yield session
-    finally:
-        await db.engine.dispose()
 
 
 def _owned_fields(user_id: UUID) -> dict[str, Any]:
