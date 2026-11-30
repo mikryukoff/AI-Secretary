@@ -57,8 +57,8 @@ class Task(OwnedRecord):
 
         OwnedRecord.__post_init__(self)
         require_text(self.title, "title")
-        if self.description is not None and not isinstance(self.description, str):
-            raise ValueError("description must be text")
+        if self.description is not None:
+            require_text(self.description, "description", allow_blank=True)
         if not isinstance(self.status, TaskStatus):
             raise ValueError("status must be a TaskStatus")
         if not isinstance(self.priority, TaskPriority):

@@ -1,5 +1,7 @@
 from uuid import UUID
 
+from sqlalchemy import or_
+
 from backend.app.domain.task import Task, TaskStatus
 from backend.app.infrastructure.db.models import TaskORM
 from backend.app.infrastructure.repositories._owned_repository import (
@@ -23,6 +25,23 @@ class TaskRepository(_OwnedRepository[Task, TaskORM]):
         """Возвращает задачи владельца с необязательным фильтром по статусу."""
 
         filters = () if status is None else (TaskORM.status == status,)
+        return await self._list(user_id, limit, *filters)
+
+    async def search(
+        self,
+        user_id: UUID,
+        query: str,
+        *,
+        status: TaskStatus | None = None,
+        limit: int | None = None,
+    ) -> list[Task]:
+        """Ищет буквальную подстроку в заголовке и описании задач владельца."""
+
+        matches = or_(
+            TaskORM.title.icontains(query, autoescape=True),
+            TaskORM.description.icontains(query, autoescape=True),
+        )
+        filters = (matches,) if status is None else (matches, TaskORM.status == status)
         return await self._list(user_id, limit, *filters)
 
     @staticmethod

@@ -1,6 +1,7 @@
 from uuid import UUID
 from zoneinfo import ZoneInfo
 
+from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from backend.app.domain.user import User
@@ -18,13 +19,7 @@ class UserRepository:
     async def add(self, user: User) -> User:
         """Вставляет профиль владельца и выполняет flush перед возвратом."""
 
-        row = UserORM(
-            id=user.id,
-            timezone=str(user.timezone),
-            telegram_user_id=user.telegram_user_id,
-            briefing_time=user.briefing_time,
-            briefing_enabled=user.briefing_enabled,
-        )
+        row = UserORM(**self._values(user))
         self._session.add(row)
         await self._session.flush()
         return self._to_domain(row)
@@ -34,6 +29,31 @@ class UserRepository:
 
         row = await self._session.get(UserORM, user_id)
         return self._to_domain(row) if row is not None else None
+
+    async def get_or_add(self, user: User) -> User | None:
+        """Вставляет профиль по UUID или читает профиль победившей транзакции."""
+
+        row = await self._session.scalar(
+            insert(UserORM)
+            .values(**self._values(user))
+            .on_conflict_do_nothing(index_elements=[UserORM.id])
+            .returning(UserORM)
+        )
+        if row is None:
+            return await self.get(user.id)
+        return self._to_domain(row)
+
+    @staticmethod
+    def _values(user: User) -> dict[str, object]:
+        """Преобразует настройки профиля в значения столбцов PostgreSQL."""
+
+        return {
+            "id": user.id,
+            "timezone": str(user.timezone),
+            "telegram_user_id": user.telegram_user_id,
+            "briefing_time": user.briefing_time,
+            "briefing_enabled": user.briefing_enabled,
+        }
 
     @staticmethod
     def _to_domain(row: UserORM) -> User:

@@ -9,11 +9,14 @@ def require_uuid(value: UUID, field: str) -> None:
         raise ValueError(f"{field} must be a UUID")
 
 
-def require_text(value: str, field: str) -> None:
-    """Требует строку с хотя бы одним непробельным символом."""
+def require_text(value: str, field: str, *, allow_blank: bool = False) -> None:
+    """Проверяет текст без NUL и допускает пустую строку при allow_blank."""
 
-    if not isinstance(value, str) or not value.strip():
-        raise ValueError(f"{field} must contain text")
+    if not isinstance(value, str) or (not allow_blank and not value.strip()):
+        requirement = "be text" if allow_blank else "contain text"
+        raise ValueError(f"{field} must {requirement}")
+    if "\x00" in value:
+        raise ValueError(f"{field} must not contain NUL characters")
 
 
 def require_tags(tags: tuple[str, ...]) -> None:
