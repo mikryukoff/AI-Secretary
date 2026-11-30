@@ -4,29 +4,31 @@
 
 ## Стек и карта
 
-Целевой стек — Python 3.13, uv, FastAPI + Uvicorn, PostgreSQL + pgvector, SQLAlchemy Async + asyncpg, Alembic, Loguru, pytest и Ruff. Локально Python запускается на Windows, PostgreSQL — в Docker. HTTP и БД доступны через loopback.
+Стек SEC-003 — Python 3.13, uv, FastAPI + Uvicorn, PostgreSQL + pgvector, SQLAlchemy Async + asyncpg, Alembic, Loguru, pytest и Ruff. Локально Python запускается на Windows, PostgreSQL — в Docker. HTTP и БД доступны через loopback.
 
 | Путь | Назначение |
 | --- | --- |
-| `main.py`, `pyproject.toml`, `.python-version` | Текущая стартовая заготовка |
+| `pyproject.toml`, `uv.lock`, `.python-version` | Зависимости и инструменты |
+| `docker-compose.yml`, `.env.example` | Локальный PostgreSQL и пример настроек |
 | `docs/`, `CHECK_LIST.md` | Архитектура, ADR, план и критерии готовности |
-| `backend/app/api/`, `config/`, `security/`, `shared/` | Планируемые HTTP-слой, настройки, защита и общие утилиты |
-| `backend/app/application/`, `domain/`, `infrastructure/` | Планируемые use cases, предметные правила, БД и исходящие адаптеры |
-| `backend/alembic/`, `backend/tests/` | Планируемые миграции и тесты |
+| `backend/app/main.py`, `backend/app/api/` | Точка входа, HTTP, DI, liveness и readiness |
+| `backend/app/{application,config,infrastructure,shared}/` | Readiness, настройки, async-доступ к БД, ошибки и логи |
+| `backend/alembic/`, `backend/tests/` | Миграция `vector`, тесты контура |
+| `backend/app/domain/`, `backend/app/security/` | Планируемые предметные правила и аутентификация |
 | `backend/app/adapters/` | Будущие входные Telegram, MCP и worker |
 
 Зависимости направлены `api/adapters → application → domain ← infrastructure`. Application может использовать infrastructure и управляет транзакциями. Репозитории выполняют запросы и `flush`, а границы commit и rollback остаются в application. Domain свободен от I/O и фреймворков. Абсолютные импорты Python начинаются с `backend.app.*`. Подробности — в тематических правилах.
 
 ## Команды
 
-Сейчас доступны `python --version` и `python main.py` с установленным Python 3.13. Заготовка выводит приветствие. Команды ниже относятся к планируемым возможностям.
+Команды выполняются из корня проекта. Перед запуском БД подготовь локальный `.env` по [README](README.md#запуск-на-windows).
 
-| Когда доступны | Команды из корня репозитория |
+| Действие | Команды |
 | --- | --- |
-| SEC-003, после настройки зависимостей | `uv lock` после изменения зависимостей, затем `uv sync --locked --group dev` |
-| SEC-003, после настройки БД и Alembic | `docker compose up -d --wait db`, `uv run alembic -c backend/alembic.ini upgrade head` для отдельной БД Secretary |
-| SEC-003, после появления HTTP-проверок | `uv run uvicorn backend.app.main:app --reload --host 127.0.0.1 --port 8000`, `GET /health` и `GET /ready` |
-| После добавления dev-зависимостей и тестов | `uv run ruff check .`, `uv run pytest -q` |
+| Зависимости | `uv sync --locked --group dev`, после их изменения — `uv lock` |
+| БД и миграции | `docker compose up -d --wait db`, `uv run alembic -c backend/alembic.ini upgrade head` для отдельной БД Secretary |
+| HTTP | `uv run uvicorn backend.app.main:app --host 127.0.0.1 --port 8000 --no-access-log`, `GET /health` и `GET /ready` |
+| Проверки | `uv run ruff check .`, `uv run pytest -q`. Интеграционный тест требует явно указанной отдельной PostgreSQL |
 
 ## Документация и правила
 

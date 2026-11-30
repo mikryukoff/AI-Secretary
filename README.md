@@ -4,22 +4,66 @@ AI-Secretary проектируется как локальный помощни
 
 ## Состояние проекта
 
-SEC-001 завершён. В SEC-002 согласованы документация, правила агентов и [перечень файлов Common для переноса](docs/iterations/01-common-transfer.md). Сейчас в репозитории есть документация, настройки проекта и стартовый `main.py` без зависимостей. FastAPI, БД и тестовый набор появятся в следующих задачах.
+В SEC-003 работает инфраструктурный контур Foundation. FastAPI запускается на Windows, PostgreSQL — из отдельного Compose-проекта `ai-secretary`. Предметные сущности, операции над записями и аутентификация владельца запланированы в последующих задачах. [Перечень переноса из Common](docs/iterations/01-common-transfer.md)
 
-Проверка стартовой заготовки с установленным Python 3.13 в Windows:
+## Запуск на Windows
+
+Нужны Python 3.13, uv и запущенный Docker Desktop в режиме Linux-контейнеров. Команды выполняются из корня репозитория.
 
 ```powershell
-python --version
-python main.py
+uv sync --locked --group dev
+if (-not (Test-Path .env)) { Copy-Item .env.example .env }
 ```
 
-`main.py` выводит `Hello from ai-secretary!`. Команды запуска сервиса и тестов привязаны к соответствующим задачам в [AGENTS.md](AGENTS.md#команды).
+Задай `DB_PASSWORD` в локальном `.env` перед первым запуском Compose. Одинарные кавычки сохраняют буквальные `$` и `#`. БД опубликована на `127.0.0.1:15432`. Если порт занят или зарезервирован Windows, измени `DB_PORT` в `.env`. Приложение, Alembic и Compose читают эти же настройки. Для проверки Compose используй `config --quiet`, чтобы разрешённые значения не выводились в терминал.
 
-## Что входит в Foundation
+```powershell
+docker compose config --quiet
+docker compose up -d --wait db
+uv run alembic -c backend/alembic.ini upgrade head
+uv run alembic -c backend/alembic.ini current
+uv run uvicorn backend.app.main:app --host 127.0.0.1 --port 8000 --no-access-log
+```
 
-- PostgreSQL в Docker с именованным томом и доступом по loopback. Backend при разработке запускается на Windows. `GET /health` проверяет процесс, а `GET /ready` — готовность прикладного подключения к БД.
-- Для предметных записей предусмотрены UUID. Владелец сможет создавать и читать записи, в том числе применять SQL-фильтры. Маршруты редактирования, завершения, отмены и удаления появятся после реализации подтверждений. Механизм аутентификации владельца определяется до SEC-008.
-- Целевой стек — Python 3.13, uv, FastAPI + Uvicorn, PostgreSQL + pgvector, SQLAlchemy Async + asyncpg, Alembic и Loguru. Для проверок запланированы pytest и Ruff.
+Выбран официальный образ `pgvector/pgvector:0.8.7-pg17-bookworm`. Тег закрепляет версию расширения, основную версию PostgreSQL и вариант Debian. Данные сохраняются в `ai-secretary_postgres_data`. Роль `DB_USER`, созданная при первой инициализации локального контейнера, может установить расширение. Она используется для миграций и подключения приложения в локальном контуре. Изменение `DB_PASSWORD` после инициализации тома само по себе пароль роли не меняет. [Теги образов pgvector](https://github.com/pgvector/pgvector#docker)
+
+В другом терминале проверь HTTP и наличие расширения:
+
+```powershell
+curl.exe --noproxy "*" -i http://127.0.0.1:8000/health
+curl.exe --noproxy "*" -i http://127.0.0.1:8000/ready
+docker compose exec -T db psql -U secretary -d secretary -c "SELECT extversion FROM pg_extension WHERE extname = 'vector';"
+```
+
+`/health` проверяет процесс. `/ready` использует прикладное asyncpg-соединение и проверяет наличие `vector` с общим таймаутом 2 секунды, включая получение соединения. Оба возвращают `200` при готовой БД. При остановленной БД или отсутствующем расширении `/ready` возвращает `503` с кодом `service_not_ready`. FastAPI может стартовать с настроенным DSN при выключенной БД. Миграции запускаются командой Alembic. События HTTP логируются Loguru с `X-Request-ID`.
+
+## Проверки
+
+```powershell
+uv run ruff check .
+uv run pytest -q
+```
+
+По умолчанию проверка с реальной БД пропускается. Для неё нужна явно указанная отдельная PostgreSQL с именем, оканчивающимся на `_test`. Например, один раз создай `secretary_sec003_test` в локальном контейнере, примени к ней миграцию и передай её URL через `SECRETARY_TEST_DATABASE_URL`. Ниже команды для стандартной роли `secretary`.
+
+```powershell
+docker compose exec -T db createdb -U secretary secretary_sec003_test
+$previousName = $env:DB_NAME
+$previousTestUrl = $env:SECRETARY_TEST_DATABASE_URL
+try {
+    $env:DB_NAME = 'secretary_sec003_test'
+    uv run alembic -c backend/alembic.ini upgrade head
+    if ($LASTEXITCODE -ne 0) { throw 'Test database migration failed' }
+    $env:SECRETARY_TEST_DATABASE_URL = uv run python -c "from backend.app.config.config import load_database_settings; from backend.app.infrastructure.db.database import build_database_url; print(build_database_url(load_database_settings()).render_as_string(hide_password=False))"
+    if ($LASTEXITCODE -ne 0) { throw 'Test database URL configuration failed' }
+    uv run pytest -q -m integration
+} finally {
+    $env:DB_NAME = $previousName
+    $env:SECRETARY_TEST_DATABASE_URL = $previousTestUrl
+}
+```
+
+Проверка восстановления при запущенном backend использует `docker compose stop db` и затем `docker compose up -d --wait db`. Статусы `/health` и `/ready` при этом проходят последовательность `200/200 → 200/503 → 200/200`.
 
 ## Документация
 
