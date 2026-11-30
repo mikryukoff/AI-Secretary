@@ -4,7 +4,7 @@ AI-Secretary проектируется как локальный помощни
 
 ## Состояние проекта
 
-Инфраструктурный контур SEC-003 запускает FastAPI на Windows и PostgreSQL в Compose-проекте `ai-secretary`. В SEC-004 добавлены модели `User`, `Task`, `Idea`, `Note` и `Plan` в `backend/app/domain/`. Их инварианты и правила дедлайнов проверяются модульными тестами. Хранение предметных записей и прикладные сценарии запланированы в следующих задачах. [Перечень переноса из Common](docs/iterations/01-common-transfer.md)
+Инфраструктурный контур SEC-003 запускает FastAPI на Windows и PostgreSQL в Compose-проекте `ai-secretary`. В SEC-004 добавлены модели `User`, `Task`, `Idea`, `Note` и `Plan` в `backend/app/domain/`. В SEC-005 для них добавлены ORM и схема PostgreSQL. Репозитории и прикладные сценарии относятся к следующим задачам. [Перечень переноса из Common](docs/iterations/01-common-transfer.md)
 
 ## Запуск на Windows
 
@@ -37,6 +37,12 @@ docker compose exec -T db psql -U secretary -d secretary -c "SELECT extversion F
 
 `/health` проверяет процесс. `/ready` использует прикладное asyncpg-соединение и проверяет наличие `vector` с общим таймаутом 2 секунды, включая получение соединения. Оба возвращают `200` при готовой БД. При остановленной БД или отсутствующем расширении `/ready` возвращает `503` с кодом `service_not_ready`. FastAPI может стартовать с настроенным DSN при выключенной БД. Миграции запускаются командой Alembic. События HTTP логируются Loguru с `X-Request-ID`.
 
+## Предметная схема
+
+На пустой БД команда `upgrade head` сначала устанавливает `vector` ревизией `0001_enable_vector`, затем создаёт таблицы `users`, `tasks`, `ideas`, `notes` и `plans` ревизией `0002_domain`. Модели и метаданные Alembic находятся в `backend/app/infrastructure/db/models.py`. Первичные и внешние ключи предметных сущностей используют UUID.
+
+Составной внешний ключ `tasks(plan_id, user_id)` разрешает задаче ссылаться на план её владельца. PostgreSQL проверяет взаимоисключение дедлайнов и согласованность статуса с временем завершения. ORM при `flush` проверяет предыдущую версию записи и повышает её при успешном изменении. [Подробности схемы](docs/architecture.md#предметная-модель)
+
 ## Проверки
 
 ```powershell
@@ -44,14 +50,14 @@ uv run ruff check .
 uv run pytest -q
 ```
 
-По умолчанию проверка с реальной БД пропускается. Для неё нужна явно указанная отдельная PostgreSQL с именем, оканчивающимся на `_test`. Например, один раз создай `secretary_sec003_test` в локальном контейнере, примени к ней миграцию и передай её URL через `SECRETARY_TEST_DATABASE_URL`. Ниже команды для стандартной роли `secretary`.
+По умолчанию проверки с реальной БД пропускаются. Для них нужна явно указанная отдельная PostgreSQL с именем, оканчивающимся на `_test`. Например, один раз создай `secretary_local_test` в локальном контейнере, примени к ней цепочку миграций и передай её URL через `SECRETARY_TEST_DATABASE_URL`. Ниже команды для стандартной роли `secretary`.
 
 ```powershell
-docker compose exec -T db createdb -U secretary secretary_sec003_test
+docker compose exec -T db createdb -U secretary secretary_local_test
 $previousName = $env:DB_NAME
 $previousTestUrl = $env:SECRETARY_TEST_DATABASE_URL
 try {
-    $env:DB_NAME = 'secretary_sec003_test'
+    $env:DB_NAME = 'secretary_local_test'
     uv run alembic -c backend/alembic.ini upgrade head
     if ($LASTEXITCODE -ne 0) { throw 'Test database migration failed' }
     $env:SECRETARY_TEST_DATABASE_URL = uv run python -c "from backend.app.config.config import load_database_settings; from backend.app.infrastructure.db.database import build_database_url; print(build_database_url(load_database_settings()).render_as_string(hide_password=False))"

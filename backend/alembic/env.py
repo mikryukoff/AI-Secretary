@@ -7,12 +7,13 @@ from sqlalchemy.pool import NullPool
 
 from backend.app.config.config import load_database_settings
 from backend.app.infrastructure.db.database import build_database_url
+from backend.app.infrastructure.db.models import Base
 
 
 def run_migrations_offline(url: URL) -> None:
     """Генерирует SQL миграций из URL без подключения к PostgreSQL."""
 
-    context.configure(url=url, literal_binds=True)
+    context.configure(url=url, literal_binds=True, target_metadata=Base.metadata)
     with context.begin_transaction():
         context.run_migrations()
 
@@ -20,7 +21,7 @@ def run_migrations_offline(url: URL) -> None:
 def apply_migrations(connection: Connection) -> None:
     """Выполняет ревизии в транзакции на переданном синхронном соединении."""
 
-    context.configure(connection=connection)
+    context.configure(connection=connection, target_metadata=Base.metadata)
     with context.begin_transaction():
         context.run_migrations()
 

@@ -13,7 +13,8 @@
 | `docs/`, `CHECK_LIST.md` | Архитектура, ADR, план и критерии готовности |
 | `backend/app/main.py`, `backend/app/api/` | Точка входа, HTTP, DI, liveness и readiness |
 | `backend/app/{application,config,infrastructure,shared}/` | Readiness, настройки, async-доступ к БД, ошибки и логи |
-| `backend/alembic/`, `backend/tests/` | Миграция `vector`, тесты контура |
+| `backend/app/infrastructure/db/models.py` | ORM-модели и метаданные для Alembic |
+| `backend/alembic/`, `backend/tests/` | Миграции `vector` и предметной схемы, проверки приложения и БД |
 | `backend/app/domain/` | Модели владельца, задач и памяти, доменные инварианты и `Clock` |
 | `backend/app/security/` | Планируемая аутентификация |
 | `backend/app/adapters/` | Будущие входные Telegram, MCP и worker |
