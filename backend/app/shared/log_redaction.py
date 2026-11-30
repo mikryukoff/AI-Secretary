@@ -33,11 +33,15 @@ _SENSITIVE_SUFFIXES = (
 
 
 def is_sensitive_field_name(name: str) -> bool:
+    """Распознаёт имена секретных полей по точному имени или суффиксу."""
+
     normalized = name.lower().replace("-", "_").strip()
     return normalized in _SENSITIVE_EXACT or normalized.endswith(_SENSITIVE_SUFFIXES)
 
 
 def mask_sensitive_data(data: Any) -> Any:
+    """Рекурсивно скрывает секретные поля словарей и списков для логирования."""
+
     if isinstance(data, dict):
         return {
             key: _MASK

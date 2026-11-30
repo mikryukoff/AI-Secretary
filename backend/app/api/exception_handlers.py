@@ -22,6 +22,8 @@ def _error_response(
     details: dict[str, object] | None = None,
     headers: Mapping[str, str] | None = None,
 ) -> JSONResponse:
+    """Собирает единый JSON-ответ об ошибке с идентификатором запроса."""
+
     payload = ErrorResponse(
         error=error,
         status_code=status_code,
@@ -37,6 +39,8 @@ def _error_response(
 
 
 async def unhandled_exception_handler(request: Request, exc: Exception) -> JSONResponse:
+    """Логирует тип неожиданной ошибки и возвращает безопасный ответ 500."""
+
     log.bind(error_code="internal_server_error", error_type=type(exc).__name__).error(
         "http.unexpected_error"
     )
@@ -49,10 +53,14 @@ async def unhandled_exception_handler(request: Request, exc: Exception) -> JSONR
 
 
 def register_exception_handlers(app: FastAPI) -> None:
+    """Подключает обработчики прикладных, HTTP- и валидационных ошибок."""
+
     @app.exception_handler(ApplicationError)
     async def application_error_handler(
         request: Request, exc: ApplicationError
     ) -> JSONResponse:
+        """Переносит код, статус и публичные детали прикладной ошибки в ответ."""
+
         log.bind(error_code=exc.error_code, status_code=exc.status_code).info(
             "http.application_error"
         )
@@ -66,6 +74,8 @@ def register_exception_handlers(app: FastAPI) -> None:
 
     @app.exception_handler(HTTPException)
     async def http_error_handler(request: Request, exc: HTTPException) -> JSONResponse:
+        """Преобразует HTTP-ошибку в общий формат и сохраняет её заголовки."""
+
         error = "not_found" if exc.status_code == 404 else "http_error"
         message = (
             HTTPStatus(exc.status_code).phrase
@@ -84,6 +94,8 @@ def register_exception_handlers(app: FastAPI) -> None:
     async def validation_error_handler(
         request: Request, exc: RequestValidationError
     ) -> JSONResponse:
+        """Возвращает коды ошибок валидации без исходных значений запроса."""
+
         return _error_response(
             request,
             error="request_validation_error",

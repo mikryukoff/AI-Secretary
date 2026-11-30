@@ -11,6 +11,8 @@ TEST_URL = URL.create("postgresql+asyncpg", host="db.invalid")
 
 
 def test_http_error_preserves_contract_and_correlation() -> None:
+    """Проверяет формат ответа 404 и совпадение идентификаторов запроса."""
+
     with TestClient(create_app(TEST_URL)) as client:
         response = client.get("/unknown")
 
@@ -25,10 +27,14 @@ def test_http_error_preserves_contract_and_correlation() -> None:
 
 
 def test_validation_error_does_not_echo_request_input() -> None:
+    """Проверяет, что ответ 422 скрывает полученное некорректное значение."""
+
     application = create_app(TEST_URL)
 
     @application.get("/typed")
     async def typed(count: int) -> int:
+        """Объявляет тестовый маршрут с проверкой целочисленного параметра."""
+
         return count
 
     with TestClient(application) as client:
@@ -43,10 +49,14 @@ def test_validation_error_does_not_echo_request_input() -> None:
 def test_unexpected_exception_hides_internal_message(
     capsys: pytest.CaptureFixture[str],
 ) -> None:
+    """Проверяет отсутствие внутренних подробностей в ответе и логах сбоя."""
+
     application = create_app(TEST_URL)
 
     @application.get("/fail")
     async def fail() -> None:
+        """Имитирует неожиданное исключение со служебным сообщением."""
+
         raise RuntimeError("private driver message")
 
     with TestClient(application) as client:
@@ -63,10 +73,14 @@ def test_unexpected_exception_hides_internal_message(
 def test_structured_log_masks_secrets_and_correlates_request(
     capsys: pytest.CaptureFixture[str],
 ) -> None:
+    """Проверяет маскирование вложенных секретов и корреляцию события."""
+
     application = create_app(TEST_URL)
 
     @application.get("/probe")
     async def probe() -> None:
+        """Пишет тестовое событие с произвольными и чувствительными полями."""
+
         get_logger(__name__).bind(
             db_url="private-dsn",
             keyboard="visible",

@@ -14,7 +14,8 @@
 | `backend/app/main.py`, `backend/app/api/` | Точка входа, HTTP, DI, liveness и readiness |
 | `backend/app/{application,config,infrastructure,shared}/` | Readiness, настройки, async-доступ к БД, ошибки и логи |
 | `backend/alembic/`, `backend/tests/` | Миграция `vector`, тесты контура |
-| `backend/app/domain/`, `backend/app/security/` | Планируемые предметные правила и аутентификация |
+| `backend/app/domain/` | Модели владельца, задач и памяти, доменные инварианты и `Clock` |
+| `backend/app/security/` | Планируемая аутентификация |
 | `backend/app/adapters/` | Будущие входные Telegram, MCP и worker |
 
 Зависимости направлены `api/adapters → application → domain ← infrastructure`. Application может использовать infrastructure и управляет транзакциями. Репозитории выполняют запросы и `flush`, а границы commit и rollback остаются в application. Domain свободен от I/O и фреймворков. Абсолютные импорты Python начинаются с `backend.app.*`. Подробности — в тематических правилах.
@@ -37,7 +38,7 @@
 | Правило Codex | Когда читать |
 | --- | --- |
 | [000-core](.codex/rules/000-core.md) | Всегда |
-| [100-python](.codex/rules/100-python.md) | Python, ошибки и логирование |
+| [100-python](.codex/rules/100-python.md) | Python, обязательные докстринги, ошибки и логирование |
 | [110-fastapi](.codex/rules/110-fastapi.md) | API, DI и аутентификация |
 | [120-domain](.codex/rules/120-domain.md) | Domain и application |
 | [200-tests](.codex/rules/200-tests.md) | Тесты |

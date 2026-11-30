@@ -9,8 +9,12 @@ depends_on = None
 
 
 def upgrade() -> None:
+    """Устанавливает расширение vector для текущей базы PostgreSQL."""
+
     op.execute("CREATE EXTENSION vector")
 
 
 def downgrade() -> None:
+    """Удаляет расширение vector при откате начальной ревизии."""
+
     op.execute("DROP EXTENSION vector")

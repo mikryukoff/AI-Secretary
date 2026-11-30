@@ -15,6 +15,8 @@ TEST_URL = URL.create("postgresql+asyncpg", host="db.invalid")
 
 
 def test_health_does_not_probe_database() -> None:
+    """Проверяет ответ liveness без обращения к БД."""
+
     probe = AsyncMock(side_effect=OSError)
     with (
         patch.object(Database, "has_vector_extension", probe),
@@ -28,6 +30,8 @@ def test_health_does_not_probe_database() -> None:
 
 
 def test_ready_returns_ok_when_vector_is_installed() -> None:
+    """Проверяет успешный ответ readiness при наличии vector."""
+
     probe = AsyncMock(return_value=True)
     with (
         patch.object(Database, "has_vector_extension", probe),
@@ -42,6 +46,8 @@ def test_ready_returns_ok_when_vector_is_installed() -> None:
 
 @pytest.mark.parametrize("error", [None, OSError("private connection details")])
 def test_ready_error_contract(error: OSError | None) -> None:
+    """Проверяет ответ 503 при недоступной БД или отсутствии vector."""
+
     probe = AsyncMock(return_value=False, side_effect=error)
     with (
         patch.object(Database, "has_vector_extension", probe),
@@ -63,9 +69,13 @@ def test_ready_error_contract(error: OSError | None) -> None:
 async def test_ready_bounds_wait_for_connection(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
+    """Проверяет отмену проверки при превышении общего таймаута."""
+
     cancelled = False
 
     async def pending_probe() -> bool:
+        """Имитирует медленную проверку БД и отмечает её отмену."""
+
         nonlocal cancelled
         try:
             await asyncio.sleep(0.5)
@@ -83,6 +93,8 @@ async def test_ready_bounds_wait_for_connection(
 
 
 def test_lifespan_disposes_engine_on_shutdown() -> None:
+    """Проверяет освобождение движка при остановке FastAPI."""
+
     with patch.object(AsyncEngine, "dispose", autospec=True) as dispose:
         with TestClient(create_app(TEST_URL)) as client:
             assert client.get("/health").status_code == 200

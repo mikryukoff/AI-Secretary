@@ -13,6 +13,8 @@ if TYPE_CHECKING:
 
 
 def _sanitize_record(record: Record) -> None:
+    """Добавляет ID текущего запроса и маскирует поля события Loguru."""
+
     request_id = request_id_var.get()
     if request_id is not None:
         record["extra"]["request_id"] = request_id
@@ -20,6 +22,8 @@ def _sanitize_record(record: Record) -> None:
 
 
 def setup_logger() -> None:
+    """Настраивает JSON-логи в stderr без диагностических значений переменных."""
+
     logger.configure(
         handlers=[
             {
@@ -34,4 +38,6 @@ def setup_logger() -> None:
 
 
 def get_logger(module: str) -> Logger:
+    """Возвращает логгер с именем модуля и обработкой чувствительных полей."""
+
     return logger.bind(module=module).patch(_sanitize_record)

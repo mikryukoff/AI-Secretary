@@ -9,6 +9,8 @@ ENV_FILE = Path(__file__).resolve().parents[3] / ".env"
 
 @dataclass(frozen=True, slots=True)
 class DatabaseSettings:
+    """Настройки подключения к PostgreSQL с паролем, скрытым из repr."""
+
     host: str
     port: int
     name: str
@@ -17,6 +19,8 @@ class DatabaseSettings:
 
 
 def load_database_settings(env_file: Path = ENV_FILE) -> DatabaseSettings:
+    """Читает настройки БД с приоритетом окружения и проверяет порт и пароль."""
+
     settings = {**dotenv_values(env_file, interpolate=False), **environ}
     password = settings.get("DB_PASSWORD")
     if not password:

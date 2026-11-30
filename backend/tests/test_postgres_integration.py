@@ -12,6 +12,8 @@ from backend.app.main import create_app
 @pytest.mark.integration
 @pytest.mark.parametrize("invalid_password", [False, True])
 def test_ready_on_separate_postgresql_database(invalid_password: bool) -> None:
+    """Проверяет readiness на выделенной БД с верными и неверными данными."""
+
     dsn = environ.get("SECRETARY_TEST_DATABASE_URL")
     if not dsn:
         pytest.skip("Set SECRETARY_TEST_DATABASE_URL for a separate PostgreSQL test DB")

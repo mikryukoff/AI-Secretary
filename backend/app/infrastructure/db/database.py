@@ -5,6 +5,8 @@ from backend.app.config.config import DatabaseSettings
 
 
 def build_database_url(settings: DatabaseSettings) -> URL:
+    """Собирает общий URL asyncpg для приложения и миграций."""
+
     return URL.create(
         drivername="postgresql+asyncpg",
         username=settings.user,
@@ -16,13 +18,19 @@ def build_database_url(settings: DatabaseSettings) -> URL:
 
 
 class Database:
+    """Хранит асинхронный движок PostgreSQL и фабрику сессий приложения."""
+
     def __init__(self, url: URL) -> None:
+        """Настраивает движок и фабрику сессий без немедленного подключения."""
+
         self.engine = create_async_engine(url, pool_pre_ping=True, hide_parameters=True)
         self.session_factory = async_sessionmaker(
             self.engine, expire_on_commit=False, autoflush=False
         )
 
     async def has_vector_extension(self) -> bool:
+        """Проверяет наличие vector в каталоге расширений текущей базы."""
+
         async with self.session_factory() as session:
             installed = await session.scalar(
                 text(

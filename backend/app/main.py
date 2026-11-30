@@ -21,8 +21,16 @@ log = get_logger(__name__)
 
 
 def create_app(database_url: URL | None = None) -> FastAPI:
+    """Собирает FastAPI-приложение с проверками состояния и обработкой ошибок.
+
+    Переданный URL позволяет подключить приложение к отдельной тестовой БД.
+    По умолчанию параметры подключения читаются при запуске приложения.
+    """
+
     @asynccontextmanager
     async def lifespan(application: FastAPI) -> AsyncIterator[None]:
+        """Настраивает логи и доступ к БД, освобождает движок при остановке."""
+
         setup_logger()
         url = database_url or build_database_url(load_database_settings())
         database = Database(url)
@@ -42,6 +50,8 @@ def create_app(database_url: URL | None = None) -> FastAPI:
     async def log_request(
         request: Request, call_next: Callable[[Request], Awaitable[Response]]
     ) -> Response:
+        """Связывает ответ и логи через ID запроса и измеряет время обработки."""
+
         request_id = uuid4().hex
         request.state.request_id = request_id
         token = request_id_var.set(request_id)
