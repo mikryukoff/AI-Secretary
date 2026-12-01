@@ -10,3 +10,4 @@
 - [Напоминания и брифинг](008-reminders.md) — Принято; детали отложены
 - [Evals и observability](009-quality.md) — Принято
 - [Функциональная расширяемость](010-extensibility.md) — Предложено
+- [Аутентификация владельца в локальном HTTP API](011-foundation-http-auth.md) — Принято для Foundation

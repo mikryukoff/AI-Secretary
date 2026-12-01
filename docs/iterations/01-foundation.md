@@ -1,6 +1,6 @@
 # Iteration 01 — Foundation
 
-Статус — SEC-001–SEC-007 завершены. Следующая задача — SEC-008. Цель итерации — надёжная предметная память без AI. Срок-ориентир 1–2 недели.
+Статус — SEC-001–SEC-008 завершены. Следующая задача — SEC-009. Цель итерации — надёжная предметная память без AI. Срок-ориентир 1–2 недели.
 
 ## Backlog
 
@@ -13,7 +13,7 @@
 | SEC-005 | ORM и первая предметная миграция | UUID, FK, owner integrity, version, индексы, deadline constraints, upgrade цепочки на пустой PostgreSQL |
 | SEC-006 | Репозитории | Async, без commit; реальная PostgreSQL в integration tests |
 | SEC-007 | Use cases | Create/Get/List, SQL SearchTasks, GetOrCreateOwner, транзакции и rollback |
-| SEC-008 | Минимальный предметный API | Механизм аутентификации владельца определён до начала задачи. POST/GET tasks/ideas/notes/plans, GET task by ID, owner scope и ErrorResponse |
+| SEC-008 | Минимальный предметный API | [Аутентификация владельца](../adr/011-foundation-http-auth.md) определена до реализации. POST/GET tasks/ideas/notes/plans, GET task by ID, owner scope и ErrorResponse |
 | SEC-009 | Итоговые тесты | Даты, owner scope, ошибки, version conflict, constraints, rollback |
 | SEC-010 | Backup/restore | Перезапуск и восстановление в отдельную тестовую БД без потери данных |
 | SEC-011 | LLM feasibility spike | 20 русских запросов; JSON schema, intent, dates, multi-action, ambiguity, latency, RAM/VRAM; без интеграции |
@@ -26,7 +26,7 @@
 - [x] Отдельный репозиторий, Common проверен, документация и правила описывают фактическое состояние и целевую структуру.
 - [x] PostgreSQL + pgvector доступны локально, Alembic поднимает пустую БД.
 - [x] Пять предметных сущностей, репозитории и use cases работают без AI.
-- [ ] Создание/чтение и фильтры проверены, неавторизованные операции закрыты.
+- [x] Создание/чтение и фильтры проверены, неавторизованные операции закрыты.
 - [ ] UTC/date-only, owner scope, rollback и optimistic locking проверены.
 - [ ] Данные сохраняются после рестарта; backup восстановлен в отдельной БД.
 - [ ] pytest и ruff проходят, ошибки не скрыты.

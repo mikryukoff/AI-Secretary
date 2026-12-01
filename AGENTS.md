@@ -1,6 +1,6 @@
 # AGENTS.md
 
-**AI-Secretary** — локальный однопользовательский помощник с памятью для задач, идей, заметок и планов. Текущий этап — [Foundation](docs/iterations/01-foundation.md). Работай только над согласованной задачей. Предметный API этой итерации ограничен авторизованными Create/Read. Механизм аутентификации владельца определяется до SEC-008. Telegram, LangGraph, MCP-сервер приложения, embeddings, RAG и планировщик относятся к следующим итерациям.
+**AI-Secretary** — локальный однопользовательский помощник с памятью для задач, идей, заметок и планов. Текущий этап — [Foundation](docs/iterations/01-foundation.md). Работай только над согласованной задачей. Предметный API этой итерации ограничен Create/Read с [аутентификацией владельца](docs/adr/011-foundation-http-auth.md). Telegram, LangGraph, MCP-сервер приложения, embeddings, RAG и планировщик относятся к следующим итерациям.
 
 ## Стек и карта
 
@@ -11,14 +11,14 @@
 | `pyproject.toml`, `uv.lock`, `.python-version` | Зависимости и инструменты |
 | `docker-compose.yml`, `.env.example` | Локальный PostgreSQL и пример настроек |
 | `docs/`, `CHECK_LIST.md` | Архитектура, ADR, план и критерии готовности |
-| `backend/app/main.py`, `backend/app/api/` | Точка входа, HTTP, DI, liveness и readiness |
+| `backend/app/main.py`, `backend/app/api/` | Точка входа, Create/Read, DI, liveness и readiness |
 | `backend/app/application/` | Readiness, создание и чтение записей, поиск задач и профиль владельца |
 | `backend/app/{config,infrastructure,shared}/` | Настройки, async-доступ к БД, ошибки и логи |
 | `backend/app/infrastructure/db/models.py` | ORM-модели и метаданные для Alembic |
 | `backend/app/infrastructure/repositories/` | Асинхронное создание и чтение доменных записей |
 | `backend/alembic/`, `backend/tests/` | Миграции `vector` и предметной схемы, проверки приложения и БД |
 | `backend/app/domain/` | Модели владельца, задач и памяти, доменные инварианты и `Clock` |
-| `backend/app/security/` | Планируемая аутентификация |
+| `backend/app/security/` | Bearer-аутентификация владельца |
 | `backend/app/adapters/` | Будущие входные Telegram, MCP и worker |
 
 Зависимости направлены `api/adapters → application → domain ← infrastructure`. Application может использовать infrastructure и управляет транзакциями. Репозитории выполняют запросы и `flush`, а границы commit и rollback остаются в application. Domain свободен от I/O и фреймворков. Абсолютные импорты Python начинаются с `backend.app.*`. Подробности — в тематических правилах.
@@ -31,7 +31,7 @@
 | --- | --- |
 | Зависимости | `uv sync --locked --group dev`, после их изменения — `uv lock` |
 | БД и миграции | `docker compose up -d --wait db`, `uv run alembic -c backend/alembic.ini upgrade head` для отдельной БД Secretary |
-| HTTP | `uv run uvicorn backend.app.main:app --host 127.0.0.1 --port 8000 --no-access-log`, `GET /health` и `GET /ready` |
+| HTTP | `uv run uvicorn backend.app.main:app --host 127.0.0.1 --port 8000 --no-access-log`, `GET /health`, `GET /ready` и [предметный API](README.md#предметный-http-api) |
 | Проверки | `uv run ruff check .`, `uv run pytest -q`. Интеграционный тест требует явно указанной отдельной PostgreSQL |
 
 ## Документация и правила

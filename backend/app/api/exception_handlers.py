@@ -11,6 +11,7 @@ from backend.app.shared.exceptions import ApplicationError
 from backend.app.shared.logging_config import get_logger
 
 log = get_logger(__name__)
+_HTTP_ERROR_CODES = {401: "unauthorized", 404: "not_found"}
 
 
 def _error_response(
@@ -76,7 +77,7 @@ def register_exception_handlers(app: FastAPI) -> None:
     async def http_error_handler(request: Request, exc: HTTPException) -> JSONResponse:
         """Преобразует HTTP-ошибку в общий формат и сохраняет её заголовки."""
 
-        error = "not_found" if exc.status_code == 404 else "http_error"
+        error = _HTTP_ERROR_CODES.get(exc.status_code, "http_error")
         message = (
             HTTPStatus(exc.status_code).phrase
             if exc.status_code in HTTPStatus

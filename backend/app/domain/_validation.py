@@ -36,8 +36,11 @@ def require_date(value: date, field: str) -> None:
 
 
 def as_utc(value: datetime, field: str) -> datetime:
-    """Приводит момент с часовым поясом к UTC и отклоняет наивное время."""
+    """Возвращает представимый момент в UTC или сообщает об ошибке времени."""
 
     if not isinstance(value, datetime) or value.utcoffset() is None:
         raise ValueError(f"{field} must be a timezone-aware datetime")
-    return value.astimezone(UTC)
+    try:
+        return value.astimezone(UTC)
+    except OverflowError as exc:
+        raise ValueError(f"{field} is outside the supported UTC range") from exc
