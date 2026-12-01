@@ -40,22 +40,8 @@ htmlcov/
 /backups/
 *.log
 
-# Versioned project rules and shared Sema navigation skill
-/.codex/*
-!/.codex/rules/
-/.codex/rules/*
-!/.codex/rules/*.md
-/.cursor/*
-!/.cursor/rules/
-/.cursor/rules/*
-!/.cursor/rules/*.mdc
-/.claude/*
-!/.claude/rules/
-/.claude/rules/*
-!/.claude/rules/*.md
-/.agents/*
-!/.agents/skills/
-/.agents/skills/*
-!/.agents/skills/sema-code-navigation/
-/.agents/skills/sema-code-navigation/*
-!/.agents/skills/sema-code-navigation/SKILL.md
+# Local agent rules and settings
+.codex/
+.cursor/
+.claude/
+.agents/
