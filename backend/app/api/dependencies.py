@@ -1,4 +1,4 @@
-from typing import Annotated, cast
+from typing import Annotated
 from uuid import UUID
 
 from fastapi import Depends, Request
@@ -18,13 +18,13 @@ _clock = SystemClock()
 def _sessions(request: Request) -> async_sessionmaker[AsyncSession]:
     """Возвращает фабрику сессий запущенного приложения."""
 
-    return cast(async_sessionmaker[AsyncSession], request.app.state.sessions)
+    return request.app.state.sessions
 
 
 async def get_readiness(request: Request) -> ReadinessService:
     """Возвращает сервис готовности из состояния запущенного приложения."""
 
-    return cast(ReadinessService, request.app.state.readiness)
+    return request.app.state.readiness
 
 
 ReadinessDep = Annotated[ReadinessService, Depends(get_readiness)]

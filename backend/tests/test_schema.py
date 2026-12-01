@@ -3,13 +3,14 @@ from typing import Any
 from uuid import UUID, uuid4
 
 import pytest
-from sqlalchemy import update
+from sqlalchemy import delete
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm.exc import StaleDataError
 
 from backend.app.domain.memory import IdeaStatus, PlanStatus
 from backend.app.domain.task import TaskPriority, TaskStatus
+from backend.app.infrastructure.db.database import Database
 from backend.app.infrastructure.db.models import (
     Base,
     IdeaORM,
@@ -139,25 +140,40 @@ async def test_database_rejects_invalid_task_row(
 
 
 @pytest.mark.integration
-async def test_orm_version_detects_stale_update(
-    session: AsyncSession, owner: UserORM
-) -> None:
-    """Проверяет рост версии при flush и отказ устаревшего изменения."""
+async def test_orm_version_detects_stale_update(database: Database) -> None:
+    """Проверяет, что устаревшая сессия не перезаписывает зафиксированную версию."""
 
-    task = TaskORM(**_owned_fields(owner.id), title="Первый заголовок")
-    session.add(task)
-    await session.flush()
-    task.title = "Второй заголовок"
-    await session.flush()
-    assert task.version == 2
+    sessions = database.session_factory
+    owner_id = uuid4()
+    task = TaskORM(**_owned_fields(owner_id), title="Первый заголовок")
+    async with sessions.begin() as seed:
+        seed.add(UserORM(id=owner_id, timezone="UTC"))
+        await seed.flush()
+        seed.add(task)
 
-    # Изменяем версию строки без обновления уже загруженного объекта.
-    await session.execute(
-        update(TaskORM)
-        .where(TaskORM.id == task.id)
-        .values(version=3)
-        .execution_options(synchronize_session=False)
-    )
-    task.title = "Устаревшее изменение"
-    with pytest.raises(StaleDataError):
-        await session.flush()
+    try:
+        async with sessions() as stale:
+            outdated = await stale.get(TaskORM, task.id)
+            assert outdated is not None and outdated.version == 1
+
+            async with sessions.begin() as winner:
+                current = await winner.get(TaskORM, task.id)
+                assert current is not None and current.version == outdated.version
+                current.title = "Второй заголовок"
+                await winner.flush()
+                assert current.version == 2
+
+            outdated.title = "Устаревшее изменение"
+            with pytest.raises(StaleDataError):
+                await stale.flush()
+            await stale.rollback()
+
+        async with sessions() as verification:
+            stored = await verification.get(TaskORM, task.id)
+            assert stored is not None
+            assert stored.title == "Второй заголовок"
+            assert stored.version == 2
+    finally:
+        async with sessions.begin() as cleanup:
+            await cleanup.execute(delete(TaskORM).where(TaskORM.id == task.id))
+            await cleanup.execute(delete(UserORM).where(UserORM.id == owner_id))

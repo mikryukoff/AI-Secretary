@@ -1,5 +1,5 @@
 from secrets import compare_digest
-from typing import Annotated, cast
+from typing import Annotated
 
 from fastapi import Depends, HTTPException, Request
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
@@ -15,7 +15,7 @@ async def require_owner_access(
 ) -> OwnerSettings:
     """Возвращает серверные настройки владельца после проверки Bearer-токена."""
 
-    settings = cast(OwnerSettings | None, request.app.state.owner_settings)
+    settings: OwnerSettings | None = request.app.state.owner_settings
     if settings is None:
         raise HTTPException(status_code=503)
     if credentials is None or not compare_digest(

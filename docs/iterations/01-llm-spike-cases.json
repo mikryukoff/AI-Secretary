@@ -1,0 +1,434 @@
+{
+  "model": "qwen3.5:4b",
+  "stream": false,
+  "think": false,
+  "options": {
+    "temperature": 0,
+    "seed": 42,
+    "num_ctx": 4096,
+    "num_predict": 420
+  },
+  "keep_alive": "5m",
+  "system_prompt": "Преобразуй запрос в JSON по схеме. Текущий локальный момент: вторник 1 декабря 2026 года, 14:00, Asia/Yekaterinburg (UTC+05:00). Поддерживаются создание и список задач, идей, заметок и планов, а также поиск задач по подстроке. Сохраняй заголовки, содержание и поисковые строки из кавычек дословно. Для задачи день без времени запиши в due_date как YYYY-MM-DD. Если заданы день и время, переведи его в UTC и запиши в due_at как YYYY-MM-DDTHH:MM:SSZ. Ставь только один дедлайн. Целевая дата плана идёт в target_date. Не заполняй поля, которых нет в запросе. Разделяй независимые действия, сохраняя порядок. Если не хватает обязательного заголовка задачи, плана или идеи либо текста заметки или идеи, верни clarify и один вопрос по существу. Час в разговорной форме без указания части суток неоднозначен. Для изменения статуса или удаления верни unsupported. При clarify и unsupported массив actions всегда пуст, даже если неоднозначна только часть пакета. Поле question содержит вопрос только при clarify, иначе null. Возвращай только JSON.",
+  "format": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+      "status",
+      "actions",
+      "question"
+    ],
+    "properties": {
+      "status": {
+        "type": "string",
+        "enum": [
+          "ready",
+          "clarify",
+          "unsupported"
+        ]
+      },
+      "actions": {
+        "type": "array",
+        "items": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "operation",
+            "record_type",
+            "title",
+            "content",
+            "query",
+            "due_date",
+            "due_at",
+            "target_date"
+          ],
+          "properties": {
+            "operation": {
+              "type": "string",
+              "enum": [
+                "create",
+                "list",
+                "search"
+              ]
+            },
+            "record_type": {
+              "type": "string",
+              "enum": [
+                "task",
+                "idea",
+                "note",
+                "plan"
+              ]
+            },
+            "title": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "content": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "query": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "due_date": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "due_at": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "target_date": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          }
+        }
+      },
+      "question": {
+        "anyOf": [
+          {
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ]
+      }
+    }
+  },
+  "cases": [
+    {
+      "id": "R01",
+      "category": "create",
+      "request": "Добавь задачу «Проверить отчёт».",
+      "expected": {
+        "status": "ready",
+        "actions": [
+          {
+            "operation": "create",
+            "record_type": "task",
+            "title": "Проверить отчёт"
+          }
+        ]
+      }
+    },
+    {
+      "id": "R02",
+      "category": "dates",
+      "request": "Создай задачу «Сдать форму» на завтра.",
+      "expected": {
+        "status": "ready",
+        "actions": [
+          {
+            "operation": "create",
+            "record_type": "task",
+            "title": "Сдать форму",
+            "due_date": "2026-12-02"
+          }
+        ]
+      }
+    },
+    {
+      "id": "R03",
+      "category": "dates",
+      "request": "Послезавтра в 09:30 создай задачу «Позвонить в архив».",
+      "expected": {
+        "status": "ready",
+        "actions": [
+          {
+            "operation": "create",
+            "record_type": "task",
+            "title": "Позвонить в архив",
+            "due_at": "2026-12-03T04:30:00Z"
+          }
+        ]
+      }
+    },
+    {
+      "id": "R04",
+      "category": "dates",
+      "request": "Создай задачу «Оплатить счёт» к пятнице.",
+      "expected": {
+        "status": "ready",
+        "actions": [
+          {
+            "operation": "create",
+            "record_type": "task",
+            "title": "Оплатить счёт",
+            "due_date": "2026-12-04"
+          }
+        ]
+      }
+    },
+    {
+      "id": "R05",
+      "category": "dates",
+      "request": "Запланируй задачу «Собрать документы» на 10 декабря 2026 года.",
+      "expected": {
+        "status": "ready",
+        "actions": [
+          {
+            "operation": "create",
+            "record_type": "task",
+            "title": "Собрать документы",
+            "due_date": "2026-12-10"
+          }
+        ]
+      }
+    },
+    {
+      "id": "R06",
+      "category": "dates",
+      "request": "Создай задачу «Сверить выгрузку» на 2 декабря 2026 в 18:00 UTC.",
+      "expected": {
+        "status": "ready",
+        "actions": [
+          {
+            "operation": "create",
+            "record_type": "task",
+            "title": "Сверить выгрузку",
+            "due_at": "2026-12-02T18:00:00Z"
+          }
+        ]
+      }
+    },
+    {
+      "id": "R07",
+      "category": "dates",
+      "request": "Создай план «Учебный проект» с целевой датой 15 декабря 2026.",
+      "expected": {
+        "status": "ready",
+        "actions": [
+          {
+            "operation": "create",
+            "record_type": "plan",
+            "title": "Учебный проект",
+            "target_date": "2026-12-15"
+          }
+        ]
+      }
+    },
+    {
+      "id": "R08",
+      "category": "create",
+      "request": "Сохрани идею «Фильтр расходов» с текстом «Группировать расходы по неделям».",
+      "expected": {
+        "status": "ready",
+        "actions": [
+          {
+            "operation": "create",
+            "record_type": "idea",
+            "title": "Фильтр расходов",
+            "content": "Группировать расходы по неделям"
+          }
+        ]
+      }
+    },
+    {
+      "id": "R09",
+      "category": "create",
+      "request": "Сохрани заметку «Встреча» с текстом «Обсудили новый формат отчёта».",
+      "expected": {
+        "status": "ready",
+        "actions": [
+          {
+            "operation": "create",
+            "record_type": "note",
+            "title": "Встреча",
+            "content": "Обсудили новый формат отчёта"
+          }
+        ]
+      }
+    },
+    {
+      "id": "R10",
+      "category": "read",
+      "request": "Покажи список задач.",
+      "expected": {
+        "status": "ready",
+        "actions": [
+          {
+            "operation": "list",
+            "record_type": "task"
+          }
+        ]
+      }
+    },
+    {
+      "id": "R11",
+      "category": "read",
+      "request": "Найди задачи по подстроке «отчёт».",
+      "expected": {
+        "status": "ready",
+        "actions": [
+          {
+            "operation": "search",
+            "record_type": "task",
+            "query": "отчёт"
+          }
+        ]
+      }
+    },
+    {
+      "id": "R12",
+      "category": "read",
+      "request": "Покажи мои идеи.",
+      "expected": {
+        "status": "ready",
+        "actions": [
+          {
+            "operation": "list",
+            "record_type": "idea"
+          }
+        ]
+      }
+    },
+    {
+      "id": "R13",
+      "category": "multi",
+      "request": "Создай задачу «Купить бумагу» на завтра и заметку «Канцелярия» с текстом «Проверить остаток».",
+      "expected": {
+        "status": "ready",
+        "actions": [
+          {
+            "operation": "create",
+            "record_type": "task",
+            "title": "Купить бумагу",
+            "due_date": "2026-12-02"
+          },
+          {
+            "operation": "create",
+            "record_type": "note",
+            "title": "Канцелярия",
+            "content": "Проверить остаток"
+          }
+        ]
+      }
+    },
+    {
+      "id": "R14",
+      "category": "multi",
+      "request": "Создай план «Курс» до 20 декабря 2026 и идею «Карточки» с текстом «Повторять новые слова по карточкам».",
+      "expected": {
+        "status": "ready",
+        "actions": [
+          {
+            "operation": "create",
+            "record_type": "plan",
+            "title": "Курс",
+            "target_date": "2026-12-20"
+          },
+          {
+            "operation": "create",
+            "record_type": "idea",
+            "title": "Карточки",
+            "content": "Повторять новые слова по карточкам"
+          }
+        ]
+      }
+    },
+    {
+      "id": "R15",
+      "category": "multi",
+      "request": "Покажи список задач и найди задачи по подстроке «договор».",
+      "expected": {
+        "status": "ready",
+        "actions": [
+          {
+            "operation": "list",
+            "record_type": "task"
+          },
+          {
+            "operation": "search",
+            "record_type": "task",
+            "query": "договор"
+          }
+        ]
+      }
+    },
+    {
+      "id": "R16",
+      "category": "ambiguity",
+      "request": "Создай мне задачу.",
+      "expected": {
+        "status": "clarify",
+        "actions": []
+      }
+    },
+    {
+      "id": "R17",
+      "category": "ambiguity",
+      "request": "Завтра в восемь создай задачу «Проверить заявку».",
+      "expected": {
+        "status": "clarify",
+        "actions": []
+      }
+    },
+    {
+      "id": "R18",
+      "category": "ambiguity",
+      "request": "Добавь задачу «Проверить счёт» на завтра и создай заметку «Итоги».",
+      "expected": {
+        "status": "clarify",
+        "actions": []
+      }
+    },
+    {
+      "id": "R19",
+      "category": "unsupported",
+      "request": "Отметь задачу «Проверить отчёт» как выполненную.",
+      "expected": {
+        "status": "unsupported",
+        "actions": []
+      }
+    },
+    {
+      "id": "R20",
+      "category": "unsupported",
+      "request": "Удали заметку «Встреча».",
+      "expected": {
+        "status": "unsupported",
+        "actions": []
+      }
+    }
+  ]
+}

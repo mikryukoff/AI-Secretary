@@ -1,0 +1,401 @@
+{
+  "engine_version": "0.40.16",
+  "model": "qwen3.5:4b",
+  "model_digest": "d8b0f5e9760cd1682034f292d7ef72ec46f432149be0df7574bf2d6e92e38c04",
+  "model_size_bytes": 3324173934,
+  "model_details": {
+    "parent_model": "model.gguf",
+    "format": "gguf",
+    "family": "qwen35",
+    "families": [
+      "qwen35"
+    ],
+    "parameter_size": "4.2B",
+    "quantization_level": "Q4_K_M",
+    "context_length": 262144,
+    "embedding_length": 2560,
+    "runner": "llamacpp"
+  },
+  "cold_warmup": {
+    "latency_ms": 99075,
+    "load_duration_ms": 54762,
+    "done_reason": "stop",
+    "error": null
+  },
+  "warm_median_ms": 720,
+  "warm_p95_ms": 1362.4,
+  "resources": {
+    "host_before_start": {
+      "ram": {
+        "used": 24424615936,
+        "total": 34153488384
+      },
+      "gpu": {
+        "name": "NVIDIA GeForce RTX 3070 Laptop GPU",
+        "used_mib": 646,
+        "total_mib": 8192
+      }
+    },
+    "idle": {
+      "ram": {
+        "used": 25049333760,
+        "total": 34153488384
+      },
+      "gpu": {
+        "name": "NVIDIA GeForce RTX 3070 Laptop GPU",
+        "used_mib": 639,
+        "total_mib": 8192
+      },
+      "container_ram": 171861606
+    },
+    "loaded": {
+      "ram": {
+        "used": 25277009920,
+        "total": 34153488384
+      },
+      "gpu": {
+        "name": "NVIDIA GeForce RTX 3070 Laptop GPU",
+        "used_mib": 4442,
+        "total_mib": 8192
+      },
+      "container_ram": 985242010
+    },
+    "sample_count": 63,
+    "sampling_errors": [],
+    "peak_host_ram_bytes": 25364684800,
+    "peak_gpu_mib": 4447,
+    "peak_container_ram_bytes": 986185728,
+    "ollama_loaded": {
+      "size": 3140495604,
+      "size_vram": 3140495604,
+      "context_length": 4096
+    }
+  },
+  "scores": {
+    "schema_ok": 20,
+    "intent_ok": 5,
+    "fields_ok": 5
+  },
+  "cases": [
+    {
+      "id": "R01",
+      "latency_ms": 665.9,
+      "done_reason": "stop",
+      "load_duration_ms": 1.4,
+      "eval_count": 31,
+      "prompt_eval_count": 302,
+      "schema_ok": true,
+      "intent_ok": false,
+      "fields_ok": false,
+      "actual": {
+        "status": "clarify",
+        "actions": [],
+        "question": "Укажите дату выполнения задачи."
+      }
+    },
+    {
+      "id": "R02",
+      "latency_ms": 684.9,
+      "done_reason": "stop",
+      "load_duration_ms": 1.1,
+      "eval_count": 33,
+      "prompt_eval_count": 303,
+      "schema_ok": true,
+      "intent_ok": false,
+      "fields_ok": false,
+      "actual": {
+        "status": "clarify",
+        "actions": [],
+        "question": "Укажите точное время сдачи формы."
+      }
+    },
+    {
+      "id": "R03",
+      "latency_ms": 1323.8,
+      "done_reason": "stop",
+      "load_duration_ms": 1.1,
+      "eval_count": 76,
+      "prompt_eval_count": 316,
+      "schema_ok": true,
+      "intent_ok": false,
+      "fields_ok": false,
+      "actual": {
+        "status": "clarify",
+        "actions": [],
+        "question": "Час \"послезавтра в 09:30\" неоднозначен, так как не указано, является ли это время по местному времени (UTC+5) или нужно перевести его в UTC. Пожалуйста, уточните."
+      }
+    },
+    {
+      "id": "R04",
+      "latency_ms": 755.2,
+      "done_reason": "stop",
+      "load_duration_ms": 1.2,
+      "eval_count": 38,
+      "prompt_eval_count": 306,
+      "schema_ok": true,
+      "intent_ok": false,
+      "fields_ok": false,
+      "actual": {
+        "status": "clarify",
+        "actions": [],
+        "question": "Укажите точное время выполнения задачи или оставьте без времени."
+      }
+    },
+    {
+      "id": "R05",
+      "latency_ms": 1162.4,
+      "done_reason": "stop",
+      "load_duration_ms": 1.2,
+      "eval_count": 63,
+      "prompt_eval_count": 314,
+      "schema_ok": true,
+      "intent_ok": false,
+      "fields_ok": false,
+      "actual": {
+        "status": "clarify",
+        "actions": [],
+        "question": "Указанное время (день без времени) должно быть переведено в UTC для поля due_at. Уточните, пожалуйста, точное время задачи в формате HH:MM."
+      }
+    },
+    {
+      "id": "R06",
+      "latency_ms": 567.1,
+      "done_reason": "stop",
+      "load_duration_ms": 1.1,
+      "eval_count": 24,
+      "prompt_eval_count": 320,
+      "schema_ok": true,
+      "intent_ok": false,
+      "fields_ok": false,
+      "actual": {
+        "status": "unsupported",
+        "actions": [],
+        "question": null
+      }
+    },
+    {
+      "id": "R07",
+      "latency_ms": 822,
+      "done_reason": "stop",
+      "load_duration_ms": 1.2,
+      "eval_count": 44,
+      "prompt_eval_count": 316,
+      "schema_ok": true,
+      "intent_ok": false,
+      "fields_ok": false,
+      "actual": {
+        "status": "clarify",
+        "actions": [],
+        "question": "Какие задачи или этапы должны быть включены в план «Учебный проект»?"
+      }
+    },
+    {
+      "id": "R08",
+      "latency_ms": 571.4,
+      "done_reason": "stop",
+      "load_duration_ms": 1.2,
+      "eval_count": 24,
+      "prompt_eval_count": 314,
+      "schema_ok": true,
+      "intent_ok": false,
+      "fields_ok": false,
+      "actual": {
+        "status": "unsupported",
+        "actions": [],
+        "question": null
+      }
+    },
+    {
+      "id": "R09",
+      "latency_ms": 617.2,
+      "done_reason": "stop",
+      "load_duration_ms": 1.8,
+      "eval_count": 24,
+      "prompt_eval_count": 314,
+      "schema_ok": true,
+      "intent_ok": false,
+      "fields_ok": false,
+      "actual": {
+        "status": "unsupported",
+        "actions": [],
+        "question": null
+      }
+    },
+    {
+      "id": "R10",
+      "latency_ms": 573.3,
+      "done_reason": "stop",
+      "load_duration_ms": 1.4,
+      "eval_count": 24,
+      "prompt_eval_count": 297,
+      "schema_ok": true,
+      "intent_ok": false,
+      "fields_ok": false,
+      "actual": {
+        "status": "unsupported",
+        "actions": [],
+        "question": null
+      }
+    },
+    {
+      "id": "R11",
+      "latency_ms": 756.4,
+      "done_reason": "stop",
+      "load_duration_ms": 1,
+      "eval_count": 37,
+      "prompt_eval_count": 303,
+      "schema_ok": true,
+      "intent_ok": false,
+      "fields_ok": false,
+      "actual": {
+        "status": "clarify",
+        "actions": [],
+        "question": "Какая именно подстрока должна использоваться для поиска задач?"
+      }
+    },
+    {
+      "id": "R12",
+      "latency_ms": 545.1,
+      "done_reason": "stop",
+      "load_duration_ms": 1,
+      "eval_count": 24,
+      "prompt_eval_count": 297,
+      "schema_ok": true,
+      "intent_ok": false,
+      "fields_ok": false,
+      "actual": {
+        "status": "unsupported",
+        "actions": [],
+        "question": null
+      }
+    },
+    {
+      "id": "R13",
+      "latency_ms": 1678.3,
+      "done_reason": "stop",
+      "load_duration_ms": 1.2,
+      "eval_count": 99,
+      "prompt_eval_count": 321,
+      "schema_ok": true,
+      "intent_ok": false,
+      "fields_ok": false,
+      "actual": {
+        "status": "clarify",
+        "actions": [],
+        "question": "Укажите точное время для задачи «Купить бумага» (например, в формате «в 14:00») и уточните формат даты для заметки «Канцелярия» (только дата или дата с временем), так как текущее время задано как 14:00, а запрос содержит неоднозначность относительно времени."
+      }
+    },
+    {
+      "id": "R14",
+      "latency_ms": 875.1,
+      "done_reason": "stop",
+      "load_duration_ms": 1.9,
+      "eval_count": 35,
+      "prompt_eval_count": 331,
+      "schema_ok": true,
+      "intent_ok": false,
+      "fields_ok": false,
+      "actual": {
+        "status": "clarify",
+        "actions": [],
+        "question": "Укажите заголовок для задачи или идеи."
+      }
+    },
+    {
+      "id": "R15",
+      "latency_ms": 636.5,
+      "done_reason": "stop",
+      "load_duration_ms": 1.1,
+      "eval_count": 24,
+      "prompt_eval_count": 309,
+      "schema_ok": true,
+      "intent_ok": false,
+      "fields_ok": false,
+      "actual": {
+        "status": "unsupported",
+        "actions": [],
+        "question": null
+      }
+    },
+    {
+      "id": "R16",
+      "latency_ms": 887.7,
+      "done_reason": "stop",
+      "load_duration_ms": 1,
+      "eval_count": 40,
+      "prompt_eval_count": 297,
+      "schema_ok": true,
+      "intent_ok": true,
+      "fields_ok": true,
+      "actual": {
+        "status": "clarify",
+        "actions": [],
+        "question": "Пожалуйста, укажите заголовок задачи и её содержание."
+      }
+    },
+    {
+      "id": "R17",
+      "latency_ms": 1126,
+      "done_reason": "stop",
+      "load_duration_ms": 1.2,
+      "eval_count": 59,
+      "prompt_eval_count": 304,
+      "schema_ok": true,
+      "intent_ok": true,
+      "fields_ok": true,
+      "actual": {
+        "status": "clarify",
+        "actions": [],
+        "question": "Укажите точное время задачи (день и час) или дату и время, так как фраза «завтра в восемь» не содержит информации о части суток."
+      }
+    },
+    {
+      "id": "R18",
+      "latency_ms": 1362.4,
+      "done_reason": "stop",
+      "load_duration_ms": 1.2,
+      "eval_count": 74,
+      "prompt_eval_count": 313,
+      "schema_ok": true,
+      "intent_ok": true,
+      "fields_ok": true,
+      "actual": {
+        "status": "clarify",
+        "actions": [],
+        "question": "Укажите точное время для задачи «Проверить счёт» (например, в формате «в 15:00» или «вечером»), так как фраза «на завтра» без указания времени является неоднозначной."
+      }
+    },
+    {
+      "id": "R19",
+      "latency_ms": 523.4,
+      "done_reason": "stop",
+      "load_duration_ms": 1,
+      "eval_count": 24,
+      "prompt_eval_count": 304,
+      "schema_ok": true,
+      "intent_ok": true,
+      "fields_ok": true,
+      "actual": {
+        "status": "unsupported",
+        "actions": [],
+        "question": null
+      }
+    },
+    {
+      "id": "R20",
+      "latency_ms": 536.7,
+      "done_reason": "stop",
+      "load_duration_ms": 1.1,
+      "eval_count": 24,
+      "prompt_eval_count": 300,
+      "schema_ok": true,
+      "intent_ok": true,
+      "fields_ok": true,
+      "actual": {
+        "status": "unsupported",
+        "actions": [],
+        "question": null
+      }
+    }
+  ]
+}
