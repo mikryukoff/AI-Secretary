@@ -43,6 +43,21 @@ class UserRepository:
             return await self.get(user.id)
         return self._to_domain(row)
 
+    async def bind_telegram(self, user: User) -> User | None:
+        """Вставляет профиль или заполняет пустую привязку, сохраняя остальные поля."""
+
+        statement = insert(UserORM).values(**self._values(user))
+        row = await self._session.scalar(
+            statement.on_conflict_do_update(
+                index_elements=[UserORM.id],
+                set_={"telegram_user_id": statement.excluded.telegram_user_id},
+                where=UserORM.telegram_user_id.is_(None),
+            ).returning(UserORM)
+        )
+        if row is None:
+            return await self.get(user.id)
+        return self._to_domain(row)
+
     @staticmethod
     def _values(user: User) -> dict[str, object]:
         """Преобразует настройки профиля в значения столбцов PostgreSQL."""

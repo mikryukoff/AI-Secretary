@@ -5,6 +5,8 @@ from zoneinfo import ZoneInfo
 
 from backend.app.domain._validation import require_uuid
 
+MAX_TELEGRAM_USER_ID = 2**52 - 1
+
 
 @dataclass(frozen=True, slots=True, kw_only=True)
 class User:

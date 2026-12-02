@@ -1,3 +1,4 @@
+from collections.abc import Mapping
 from dataclasses import dataclass, field
 from os import environ
 from pathlib import Path
@@ -6,6 +7,8 @@ from uuid import UUID
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from dotenv import dotenv_values
+
+from backend.app.domain.user import MAX_TELEGRAM_USER_ID
 
 ENV_FILE = Path(__file__).resolve().parents[3] / ".env"
 
@@ -22,12 +25,27 @@ class DatabaseSettings:
 
 
 @dataclass(frozen=True, slots=True)
-class OwnerSettings:
-    """Хранит доверенный UUID, исходный часовой пояс и скрытый из repr секрет."""
+class OwnerIdentity:
+    """Хранит доверенный UUID владельца и зону для создания профиля."""
 
     id: UUID
     timezone: ZoneInfo
+
+
+@dataclass(frozen=True, slots=True)
+class OwnerSettings(OwnerIdentity):
+    """Добавляет к настройкам владельца скрытый из repr HTTP Bearer-токен."""
+
     token: str = field(repr=False)
+
+
+@dataclass(frozen=True, slots=True)
+class TelegramSettings:
+    """Хранит профиль, разрешённый ID Telegram и скрытый из repr токен бота."""
+
+    owner: OwnerIdentity
+    owner_user_id: int
+    bot_token: str = field(repr=False)
 
 
 def _load_settings(env_file: Path) -> dict[str, str | None]:
@@ -60,6 +78,25 @@ def load_database_settings(env_file: Path = ENV_FILE) -> DatabaseSettings:
     )
 
 
+def _load_owner_identity(settings: Mapping[str, str | None]) -> OwnerIdentity:
+    """Проверяет доверенный UUID и исходную IANA-зону общего профиля."""
+
+    raw_id = settings.get("OWNER_ID")
+    if not raw_id:
+        raise ValueError("OWNER_ID must be a non-nil UUID.")
+    try:
+        owner_id = UUID(raw_id)
+    except ValueError:
+        raise ValueError("OWNER_ID must be a non-nil UUID.") from None
+    if not owner_id.int:
+        raise ValueError("OWNER_ID must be a non-nil UUID.")
+    try:
+        timezone = ZoneInfo(settings.get("OWNER_TIMEZONE") or "Asia/Yekaterinburg")
+    except (ValueError, ZoneInfoNotFoundError):
+        raise ValueError("OWNER_TIMEZONE must be an IANA time zone.") from None
+    return OwnerIdentity(id=owner_id, timezone=timezone)
+
+
 def load_owner_settings(env_file: Path = ENV_FILE) -> OwnerSettings | None:
     """Загружает полный набор настроек доступа или оставляет предметный API закрытым."""
 
@@ -70,17 +107,25 @@ def load_owner_settings(env_file: Path = ENV_FILE) -> OwnerSettings | None:
         return None
     if not raw_id or not token:
         raise ValueError("Set both OWNER_ID and OWNER_API_TOKEN.")
-
-    try:
-        owner_id = UUID(raw_id)
-    except ValueError:
-        raise ValueError("OWNER_ID must be a non-nil UUID.") from None
-    if not owner_id.int:
-        raise ValueError("OWNER_ID must be a non-nil UUID.")
+    owner = _load_owner_identity(settings)
     if not fullmatch(r"[A-Za-z0-9_-]{43}", token):
         raise ValueError("Generate OWNER_API_TOKEN with secrets.token_urlsafe(32).")
-    try:
-        timezone = ZoneInfo(settings.get("OWNER_TIMEZONE") or "Asia/Yekaterinburg")
-    except (ValueError, ZoneInfoNotFoundError):
-        raise ValueError("OWNER_TIMEZONE must be an IANA time zone.") from None
-    return OwnerSettings(id=owner_id, timezone=timezone, token=token)
+    return OwnerSettings(id=owner.id, timezone=owner.timezone, token=token)
+
+
+def load_telegram_settings(env_file: Path = ENV_FILE) -> TelegramSettings:
+    """Загружает настройки Telegram и отклоняет неполный или невалидный профиль."""
+
+    settings = _load_settings(env_file)
+    owner = _load_owner_identity(settings)
+    token = settings.get("TELEGRAM_BOT_TOKEN")
+    if not token or not fullmatch(r"[1-9][0-9]*:[A-Za-z0-9_-]+", token):
+        raise ValueError("Set a valid TELEGRAM_BOT_TOKEN.")
+
+    raw_user_id = settings.get("TELEGRAM_OWNER_USER_ID")
+    if not raw_user_id or not fullmatch(r"[1-9][0-9]{0,15}", raw_user_id):
+        raise ValueError("TELEGRAM_OWNER_USER_ID must be a positive decimal integer.")
+    user_id = int(raw_user_id)
+    if user_id > MAX_TELEGRAM_USER_ID:
+        raise ValueError("TELEGRAM_OWNER_USER_ID exceeds the Telegram ID range.")
+    return TelegramSettings(owner=owner, owner_user_id=user_id, bot_token=token)
