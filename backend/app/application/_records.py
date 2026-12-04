@@ -1,7 +1,7 @@
 from collections.abc import Callable, Iterator
 from contextlib import contextmanager
 from datetime import datetime
-from typing import Protocol, TypedDict
+from typing import ClassVar, Protocol, TypedDict
 from uuid import UUID, uuid4
 
 from sqlalchemy.exc import IntegrityError
@@ -12,9 +12,13 @@ from backend.app.application.exceptions import (
     RecordConflictError,
     RecordNotFoundError,
 )
+from backend.app.application.telegram_updates import TelegramCreateKey
 from backend.app.domain._record import OwnedRecord
 from backend.app.domain._validation import require_uuid
 from backend.app.domain.clock import Clock
+from backend.app.infrastructure.repositories.processed_update_repository import (
+    ProcessedUpdateRepository,
+)
 from backend.app.infrastructure.repositories.user_repository import UserRepository
 
 # PostgreSQL принимает LIMIT в диапазоне неотрицательного bigint.
@@ -85,6 +89,7 @@ class _RecordsService[Record: OwnedRecord]:
     """Открывает транзакции для создания и чтения записей владельца."""
 
     _repository: Callable[[AsyncSession], _Repository[Record]]
+    _record_type: ClassVar[str]
 
     def __init__(
         self, sessions: async_sessionmaker[AsyncSession], clock: Clock
@@ -94,14 +99,20 @@ class _RecordsService[Record: OwnedRecord]:
         self._sessions = sessions
         self._clock = clock
 
-    def _new_fields(self, user_id: UUID, operation_id: UUID) -> _NewRecordFields:
+    def _new_fields(
+        self, user_id: UUID, operation: UUID | TelegramCreateKey
+    ) -> _NewRecordFields:
         """Назначает UUID и один момент создания для обеих временных меток."""
 
         now = self._clock.now()
         return {
             "id": uuid4(),
             "user_id": user_id,
-            "creation_operation_id": operation_id,
+            "creation_operation_id": (
+                operation.operation_id
+                if isinstance(operation, TelegramCreateKey)
+                else operation
+            ),
             "created_at": now,
             "updated_at": now,
         }
@@ -111,15 +122,46 @@ class _RecordsService[Record: OwnedRecord]:
 
         await _require_owner(session, record.user_id)
 
-    async def _insert(self, record: Record) -> Record:
-        """Проверяет связанные записи и возвращает результат после commit."""
+    async def _insert(
+        self, record: Record, operation: UUID | TelegramCreateKey
+    ) -> Record:
+        """Проверяет связи и фиксирует Create, включая журнал для Telegram."""
 
         try:
             async with self._sessions.begin() as session:
                 await self._check_create(session, record)
+                if isinstance(operation, TelegramCreateKey):
+                    return await self._insert_telegram(session, record, operation)
                 return await self._repository(session).add(record)
         except IntegrityError:
             raise RecordConflictError("Record conflicts with stored data") from None
+
+    async def _insert_telegram(
+        self, session: AsyncSession, record: Record, key: TelegramCreateKey
+    ) -> Record:
+        """Резервирует update или читает зафиксированный результат того же владельца."""
+
+        updates = ProcessedUpdateRepository(session)
+        repository = self._repository(session)
+        if await updates.reserve(
+            key.bot_id, key.update_id, record_type=self._record_type, record=record
+        ):
+            return await repository.add(record)
+
+        record_id = await updates.get_record_id(
+            key.bot_id,
+            key.update_id,
+            owner_id=record.user_id,
+            record_type=self._record_type,
+            operation_id=record.creation_operation_id,
+        )
+        if record_id is not None:
+            stored = await repository.get(record_id, user_id=record.user_id)
+            if stored is not None and (
+                stored.creation_operation_id == record.creation_operation_id
+            ):
+                return stored
+        raise RecordConflictError("Telegram update conflicts with stored data")
 
     async def get(self, user_id: UUID, record_id: UUID) -> Record:
         """Возвращает запись владельца или единообразную ошибку отсутствия."""

@@ -12,6 +12,7 @@ from backend.app.application._records import (
     _validate_selection,
 )
 from backend.app.application.exceptions import InvalidInputError, RecordNotFoundError
+from backend.app.application.telegram_updates import TelegramCreateKey
 from backend.app.domain._validation import require_text
 from backend.app.domain.task import Task, TaskPriority, TaskStatus
 from backend.app.infrastructure.repositories.memory_repository import PlanRepository
@@ -29,12 +30,13 @@ class TaskService(_RecordsService[Task]):
     """Выполняет создание, чтение, список и SQL-поиск задач владельца."""
 
     _repository = TaskRepository
+    _record_type = "task"
 
     async def create(
         self,
         user_id: UUID,
         *,
-        creation_operation_id: UUID,
+        creation_operation_id: UUID | TelegramCreateKey,
         title: str,
         description: str | None = None,
         priority: TaskPriority = TaskPriority.NORMAL,
@@ -54,7 +56,7 @@ class TaskService(_RecordsService[Task]):
                 due_at=due_at,
                 plan_id=plan_id,
             )
-        return await self._insert(task)
+        return await self._insert(task, creation_operation_id)
 
     async def _check_create(self, session: AsyncSession, record: Task) -> None:
         """Проверяет владельца и доступность привязанного плана перед вставкой."""

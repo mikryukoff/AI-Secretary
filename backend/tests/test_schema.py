@@ -26,7 +26,14 @@ NOW = datetime(2026, 3, 3, 19, tzinfo=UTC)
 def test_domain_tables_registered_in_metadata() -> None:
     """Проверяет состав предметных таблиц, доступных для Alembic."""
 
-    assert set(Base.metadata.tables) == {"users", "tasks", "ideas", "notes", "plans"}
+    assert set(Base.metadata.tables) == {
+        "users",
+        "tasks",
+        "ideas",
+        "notes",
+        "plans",
+        "processed_updates",
+    }
 
 
 def _owned_fields(user_id: UUID) -> dict[str, Any]:

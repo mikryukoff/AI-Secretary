@@ -85,6 +85,30 @@ class UserORM(Base):
     briefing_enabled: Mapped[bool] = mapped_column(Boolean, server_default=true())
 
 
+class ProcessedUpdateORM(Base):
+    """Хранит минимальный результат зафиксированного Telegram Create."""
+
+    __tablename__ = "processed_updates"
+    __table_args__ = (
+        CheckConstraint("bot_id > 0", name="ck_processed_updates_positive_bot_id"),
+        CheckConstraint(
+            "update_id > 0", name="ck_processed_updates_positive_update_id"
+        ),
+        CheckConstraint(
+            "record_type IN ('task', 'idea', 'note', 'plan')",
+            name="ck_processed_updates_record_type",
+        ),
+    )
+
+    bot_id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
+    update_id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
+    owner_id: Mapped[UUID] = mapped_column(ForeignKey("users.id"))
+    operation_id: Mapped[UUID] = mapped_column(Uuid)
+    record_type: Mapped[str] = mapped_column(Text)
+    record_id: Mapped[UUID] = mapped_column(Uuid)
+    processed_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+
+
 class PlanORM(_OwnedColumns, Base):
     """Хранит план и календарную целевую дату в таблице plans."""
 
