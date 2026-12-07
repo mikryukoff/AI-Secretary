@@ -1,3 +1,5 @@
+from __future__ import annotations
+
 from datetime import date, datetime
 from uuid import UUID
 
@@ -64,9 +66,7 @@ class TaskRepository(_OwnedRepository[Task, TaskORM]):
             TaskORM.id.asc(),
         )
 
-        def section(
-            name: str, predicate: ColumnElement[bool]
-        ) -> Select[tuple[UUID, str]]:
+        def section(name: str, predicate: ColumnElement[bool]) -> Select[UUID, str]:
             """Ограничивает число подходящих ID до объединения секций."""
 
             return (

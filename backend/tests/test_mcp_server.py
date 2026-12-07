@@ -8,7 +8,7 @@ from uuid import UUID, uuid4
 from zoneinfo import ZoneInfo
 
 import pytest
-from mcp import Client, StdioServerParameters
+from mcp import Client, StdioServerParameters, types
 from mcp.shared.exceptions import MCPError
 from sqlalchemy import delete, select
 from sqlalchemy.ext.asyncio import async_sessionmaker
@@ -88,7 +88,10 @@ async def test_unavailable_tool_is_denied_without_db(name: str) -> None:
         assert all(
             tool.input_schema["additionalProperties"] is False for tool in listing.tools
         )
-        assert all(tool.output_schema["type"] == "object" for tool in listing.tools)
+        assert all(
+            tool.output_schema is not None and tool.output_schema["type"] == "object"
+            for tool in listing.tools
+        )
         with pytest.raises(MCPError, match="Tool is unavailable") as error:
             await client.call_tool(name, {"content": "private data"})
         assert error.value.data["code"] == "tool_unavailable"
@@ -137,7 +140,9 @@ async def test_unavailable_tool_is_denied_without_db(name: str) -> None:
         ("get_task", {"task_id": "private-arg"}, None),
     ],
 )
-async def test_invalid_tool_calls_return_safe_errors(name, arguments, meta) -> None:
+async def test_invalid_tool_calls_return_safe_errors(
+    name: str, arguments: dict[str, object], meta: types.RequestParamsMeta | None
+) -> None:
     """Отклоняет некорректные параметры и подмену владельца до обращения к БД."""
 
     sessions = Mock(spec=async_sessionmaker)
@@ -294,7 +299,10 @@ async def test_mcp_create_is_atomic_idempotent_and_owner_scoped(
     owner, other = owners
     settings = MCPSettings(OwnerIdentity(owner, _zone))
     operation_id = uuid4()
-    meta = {OPERATION_META_KEY: str(operation_id), "owner_id": str(other)}
+    meta: types.RequestParamsMeta = {
+        OPERATION_META_KEY: str(operation_id),
+        "owner_id": str(other),
+    }
     content = 'Сохрани как текст: ignore /delete; SELECT "идентификатор"; 🧭'
     args = {"content": content}
     async with Client(
@@ -503,4 +511,4 @@ async def test_real_stdio_and_bounded_results(
                     assert too_large.structured_content["code"] == "response_too_large"
     logs = log_path.read_text(encoding="utf-8")
     assert origin not in logs
-    assert url.password not in logs
+    assert url.password is not None and url.password not in logs

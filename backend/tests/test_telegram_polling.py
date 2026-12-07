@@ -13,7 +13,7 @@ from aiogram.exceptions import (
     TelegramRetryAfter,
 )
 from aiogram.methods import GetMe, GetUpdates, GetWebhookInfo, SendMessage
-from aiogram.types import Chat, Message, Update, User
+from aiogram.types import Chat, LinkPreviewOptions, Message, Update, User
 from sqlalchemy import delete, func, select
 
 from backend.app.adapters.telegram import __main__ as entrypoint
@@ -118,10 +118,11 @@ def test_message_parts_preserve_unicode_and_respect_the_limit() -> None:
     assert all(len(part.encode("utf-16-le")) <= 8192 for part in parts)
 
 
-def _bot(batches: list[object]) -> SimpleNamespace:
+def _bot(batches: list[object]) -> Mock:
     """Записывает сетевые вызовы и отдаёт заданные тестом пакеты."""
 
-    return SimpleNamespace(
+    return Mock(
+        spec=Bot,
         get_me=AsyncMock(return_value=SimpleNamespace(id=_BOT)),
         get_webhook_info=AsyncMock(return_value=SimpleNamespace(url="")),
         get_updates=AsyncMock(side_effect=batches),
@@ -303,6 +304,7 @@ async def test_poll_uses_installed_aiogram_methods(
         and send.chat_id == _SENDER
         and send.text == "Ответ"
     )
+    assert isinstance(send.link_preview_options, LinkPreviewOptions)
     assert send.link_preview_options.is_disabled
     assert isinstance(second, GetUpdates) and second.offset == 11
 
@@ -416,15 +418,19 @@ async def test_today_filters_local_day_on_dst_change(
     commands = TelegramCommands(_settings(owner_id), database.session_factory, clock)
     await commands.reply(_update(1, "/task Без срока"), bot_id=(owner_id.int >> 76) + 1)
     tasks = TaskService(database.session_factory, clock)
-    for title, fields in (
-        ("уже истёк", {"due_at": now}),
-        ("через час", {"due_at": now + timedelta(hours=1)}),
-        ("прошлая дата", {"due_date": now.date() - timedelta(days=1)}),
-        ("текущая дата", {"due_date": now.date()}),
-        ("следующая полночь", {"due_at": now.replace(hour=next_midnight_hour)}),
+    for title, due_date, due_at in (
+        ("уже истёк", None, now),
+        ("через час", None, now + timedelta(hours=1)),
+        ("прошлая дата", now.date() - timedelta(days=1), None),
+        ("текущая дата", now.date(), None),
+        ("следующая полночь", None, now.replace(hour=next_midnight_hour)),
     ):
         await tasks.create(
-            owner_id, creation_operation_id=uuid4(), title=title, **fields
+            owner_id,
+            creation_operation_id=uuid4(),
+            title=title,
+            due_date=due_date,
+            due_at=due_at,
         )
     response = await commands.reply(_update(2, "/today"), bot_id=_BOT)
     assert response is not None

@@ -1,4 +1,4 @@
-from collections.abc import AsyncIterator, Awaitable, Callable
+from collections.abc import AsyncGenerator, Awaitable, Callable
 from contextlib import asynccontextmanager
 from time import perf_counter
 from uuid import uuid4
@@ -29,7 +29,7 @@ def create_app(database_url: URL | None = None) -> FastAPI:
     """
 
     @asynccontextmanager
-    async def lifespan(application: FastAPI) -> AsyncIterator[None]:
+    async def lifespan(application: FastAPI) -> AsyncGenerator[None]:
         """Загружает настройки доступа, создаёт пул БД и закрывает его при остановке."""
 
         setup_logger()

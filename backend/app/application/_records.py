@@ -1,4 +1,4 @@
-from collections.abc import Callable, Iterator
+from collections.abc import Callable, Generator
 from contextlib import contextmanager
 from datetime import datetime
 from typing import ClassVar, Protocol, TypedDict
@@ -65,7 +65,7 @@ class _Repository[Record: OwnedRecord](Protocol):
 
 
 @contextmanager
-def _validate_input() -> Iterator[None]:
+def _validate_input() -> Generator[None]:
     """Преобразует ошибки проверки входных данных в прикладной контракт."""
 
     try:

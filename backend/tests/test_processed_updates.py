@@ -6,7 +6,7 @@ from uuid import UUID, uuid4
 from zoneinfo import ZoneInfo
 
 import pytest
-from sqlalchemy import delete
+from sqlalchemy import delete, insert
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -249,7 +249,5 @@ async def test_journal_rejects_invalid_rows(
         "processed_at": datetime.now(UTC),
     }
     with pytest.raises(IntegrityError, match=constraint):
-        await session.execute(
-            ProcessedUpdateORM.__table__.insert().values(data | changes)
-        )
+        await session.execute(insert(ProcessedUpdateORM).values(data | changes))
     await session.rollback()

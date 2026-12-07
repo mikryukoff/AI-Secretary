@@ -20,8 +20,8 @@ from backend.app.domain._record import OwnedRecord
 from backend.app.domain.clock import Clock
 from backend.app.shared.exceptions import ApplicationError
 from backend.app.shared.logging_config import get_logger
+from backend.app.shared.mcp_protocol import OPERATION_META_KEY
 
-OPERATION_META_KEY = "ai-secretary/operation-id"
 MAX_RESULT_BYTES = 256 * 1024
 MAX_ACTIVE_CALLS = 4
 CALL_TIMEOUT = 10
@@ -55,13 +55,13 @@ class _Tool:
         return types.Tool(
             name=name,
             description=self.description,
-            inputSchema=self.arguments.model_json_schema(),
-            outputSchema={
+            input_schema=self.arguments.model_json_schema(),
+            output_schema={
                 "type": "object",
                 **self.output.model_json_schema(mode="serialization"),
             },
             annotations=types.ToolAnnotations(
-                readOnlyHint=not self.create, openWorldHint=False
+                read_only_hint=not self.create, open_world_hint=False
             ),
         )
 
@@ -180,13 +180,13 @@ def _result(data: dict[str, object], *, is_error: bool = False) -> types.CallToo
     """Возвращает структурированные данные и JSON для клиентов с текстовой выдачей."""
 
     return types.CallToolResult(
-        structuredContent=data,
+        structured_content=data,
         content=[
             types.TextContent(
                 type="text", text=dumps(data, ensure_ascii=False, separators=(",", ":"))
             )
         ],
-        isError=is_error,
+        is_error=is_error,
     )
 
 

@@ -1,6 +1,6 @@
 from dataclasses import dataclass, replace
 from datetime import UTC, date, datetime, time, timedelta, timezone
-from typing import Any
+from typing import Any, cast
 from uuid import uuid4
 from zoneinfo import ZoneInfo
 
@@ -121,7 +121,7 @@ def test_memory_record_rejects_mutable_or_blank_tags(record: dict[str, Any]) -> 
     """Проверяет отказ для списка тегов и пустого элемента кортежа."""
 
     with pytest.raises(ValueError, match="tags"):
-        Note(**record, content="Some text", tags=["tag"])
+        Note(**record, content="Some text", tags=cast(tuple[str, ...], ["tag"]))
     with pytest.raises(ValueError, match="tag"):
         Note(**record, content="Some text", tags=(" ",))
 
@@ -131,7 +131,9 @@ def test_task_validates_plan_identity_and_owner(
 ) -> None:
     """Проверяет, что задача связана с нужным планом того же владельца."""
 
-    plan = Plan(**(record | {"id": uuid4()}), title="A plan")
+    plan_fields = record.copy()
+    plan_fields["id"] = uuid4()
+    plan = Plan(**plan_fields, title="A plan")
     linked = replace(task, plan_id=plan.id)
 
     linked.validate_plan(plan)
@@ -176,7 +178,7 @@ def test_absolute_timestamps_are_normalized_to_utc(task: Task) -> None:
     assert task.created_at == CREATED
     assert task.updated_at.tzinfo is UTC
     assert task.updated_at == UPDATED
-    assert task.due_at.tzinfo is UTC
+    assert task.due_at is not None and task.due_at.tzinfo is UTC
     assert task.due_at == UPDATED
 
 

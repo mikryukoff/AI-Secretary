@@ -87,7 +87,16 @@ uv run --locked python -m backend.app.adapters.telegram
 
 ## Локальный MCP stdio
 
-Примени миграции и настрой общий `OWNER_ID` и доступ к PostgreSQL. Доверенный локальный клиент запускает сервер из корня репозитория как дочерний процесс.
+Примени миграции и настрой общий `OWNER_ID` и доступ к PostgreSQL. Проектный клиент запускает сервер как дочерний процесс и закрывает его при выходе.
+
+```powershell
+uv run --locked python -m backend.app.infrastructure.mcp list
+uv run --locked python -m backend.app.infrastructure.mcp call list_tasks '{}'
+```
+
+Для Create передай `--operation-id <UUID>` и сохрани тот же UUID при повторе той же операции. Успешный вызов печатает JSON в stdout, ошибки записываются техническими событиями в stderr.
+
+Другой доверенный локальный клиент может запустить сервер из корня репозитория по этой команде.
 
 ```powershell
 uv run --locked python -m backend.app.adapters.mcp

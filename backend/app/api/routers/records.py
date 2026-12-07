@@ -1,4 +1,4 @@
-from typing import Annotated
+from typing import Annotated, Any
 from uuid import UUID
 
 from fastapi import APIRouter, Query
@@ -30,7 +30,7 @@ router = APIRouter(
     responses={code: {"model": ErrorResponse} for code in (401, 422, 500, 503)},
 )
 LimitQuery = Annotated[int | None, Query(ge=0, le=MAX_LIST_LIMIT)]
-_create_errors = {409: {"model": ErrorResponse}}
+_create_errors: dict[int | str, dict[str, Any]] = {409: {"model": ErrorResponse}}
 
 
 @router.post(

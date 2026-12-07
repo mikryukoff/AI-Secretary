@@ -3,7 +3,7 @@ from typing import Any
 from uuid import UUID, uuid4
 
 import pytest
-from sqlalchemy import delete
+from sqlalchemy import delete, insert
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm.exc import StaleDataError
@@ -90,7 +90,7 @@ async def test_domain_records_round_trip(session: AsyncSession, owner: UserORM) 
     assert stored_plan.status is PlanStatus.DRAFT
     assert stored_task is not None and stored_task.plan_id == plan.id
     assert stored_task.created_at.utcoffset() == timedelta(0)
-    assert stored_task.due_at == NOW
+    assert stored_task.due_at is not None and stored_task.due_at == NOW
     assert stored_task.due_at.utcoffset() == timedelta(0)
     assert stored_task.status is TaskStatus.PENDING
     assert stored_task.priority is TaskPriority.NORMAL
@@ -144,7 +144,7 @@ async def test_database_rejects_invalid_task_row(
 
     values = _owned_fields(owner.id) | {"title": "Задача"} | changes
     with pytest.raises(IntegrityError, match=constraint):
-        await session.execute(TaskORM.__table__.insert().values(**values))
+        await session.execute(insert(TaskORM).values(**values))
 
 
 @pytest.mark.integration

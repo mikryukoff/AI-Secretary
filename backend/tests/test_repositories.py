@@ -7,10 +7,13 @@ import pytest
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from backend.app.domain._record import OwnedRecord
 from backend.app.domain.memory import Idea, Note, Plan
 from backend.app.domain.task import Task, TaskPriority, TaskStatus
 from backend.app.domain.user import User
 from backend.app.infrastructure.db.database import Database
+from backend.app.infrastructure.db.models import _OwnedColumns
+from backend.app.infrastructure.repositories._owned_repository import _OwnedRepository
 from backend.app.infrastructure.repositories.memory_repository import (
     IdeaRepository,
     NoteRepository,
@@ -96,13 +99,14 @@ async def test_user_repository_loads_owner_settings(
         ),
     ],
 )
-async def test_repository_round_trip_and_owner_scope(
+async def test_repository_round_trip_and_owner_scope[
+    Record: OwnedRecord,
+    Row: _OwnedColumns,
+](
     session: AsyncSession,
     owners: tuple[User, User],
-    repository_type: type[
-        TaskRepository | IdeaRepository | NoteRepository | PlanRepository
-    ],
-    record_type: type[Task | Idea | Note | Plan],
+    repository_type: type[_OwnedRepository[Record, Row]],
+    record_type: type[Record],
     values: dict[str, Any],
 ) -> None:
     """Проверяет маппинг, изоляцию владельцев, строгий порядок и лимит."""
