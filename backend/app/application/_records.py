@@ -12,10 +12,17 @@ from backend.app.application.exceptions import (
     RecordConflictError,
     RecordNotFoundError,
 )
+from backend.app.application.mcp_operations import (
+    IdempotencyConflictError,
+    MCPCreateKey,
+)
 from backend.app.application.telegram_updates import TelegramCreateKey
 from backend.app.domain._record import OwnedRecord
 from backend.app.domain._validation import require_uuid
 from backend.app.domain.clock import Clock
+from backend.app.infrastructure.repositories.mcp_creation_repository import (
+    MCPCreationRepository,
+)
 from backend.app.infrastructure.repositories.processed_update_repository import (
     ProcessedUpdateRepository,
 )
@@ -23,6 +30,7 @@ from backend.app.infrastructure.repositories.user_repository import UserReposito
 
 # PostgreSQL принимает LIMIT в диапазоне неотрицательного bigint.
 MAX_LIST_LIMIT = 2**63 - 1
+type CreateOperation = UUID | TelegramCreateKey | MCPCreateKey
 
 
 class _NewRecordFields(TypedDict):
@@ -100,7 +108,7 @@ class _RecordsService[Record: OwnedRecord]:
         self._clock = clock
 
     def _new_fields(
-        self, user_id: UUID, operation: UUID | TelegramCreateKey
+        self, user_id: UUID, operation: CreateOperation
     ) -> _NewRecordFields:
         """Назначает UUID и один момент создания для обеих временных меток."""
 
@@ -110,7 +118,7 @@ class _RecordsService[Record: OwnedRecord]:
             "user_id": user_id,
             "creation_operation_id": (
                 operation.operation_id
-                if isinstance(operation, TelegramCreateKey)
+                if isinstance(operation, (TelegramCreateKey, MCPCreateKey))
                 else operation
             ),
             "created_at": now,
@@ -122,13 +130,13 @@ class _RecordsService[Record: OwnedRecord]:
 
         await _require_owner(session, record.user_id)
 
-    async def _insert(
-        self, record: Record, operation: UUID | TelegramCreateKey
-    ) -> Record:
-        """Проверяет связи и фиксирует Create, включая журнал для Telegram."""
+    async def _insert(self, record: Record, operation: CreateOperation) -> Record:
+        """Проверяет связи и фиксирует Create вместе с журналом адаптера."""
 
         try:
             async with self._sessions.begin() as session:
+                if isinstance(operation, MCPCreateKey):
+                    return await self._insert_mcp(session, record, operation)
                 await self._check_create(session, record)
                 if isinstance(operation, TelegramCreateKey):
                     return await self._insert_telegram(session, record, operation)
@@ -162,6 +170,30 @@ class _RecordsService[Record: OwnedRecord]:
             ):
                 return stored
         raise RecordConflictError("Telegram update conflicts with stored data")
+
+    async def _insert_mcp(
+        self, session: AsyncSession, record: Record, key: MCPCreateKey
+    ) -> Record:
+        """Фиксирует новый вызов или возвращает результат точного повтора."""
+
+        await _require_owner(session, record.user_id)
+        if key.tool_name != f"create_{self._record_type}":
+            raise InvalidInputError("MCP operation does not match the record type")
+        journal = MCPCreationRepository(session)
+        repository = self._repository(session)
+        match = {"tool_name": key.tool_name, "fingerprint": key.fingerprint}
+        if await journal.reserve(record, **match):
+            await self._check_create(session, record)
+            return await repository.add(record)
+        record_id = await journal.get_record_id(record, **match)
+        if record_id is None:
+            raise IdempotencyConflictError(
+                "MCP operation was used with another request"
+            )
+        stored = await repository.get(record_id, user_id=record.user_id)
+        if stored is None or stored.creation_operation_id != key.operation_id:
+            raise RecordConflictError("MCP operation result is unavailable")
+        return stored
 
     async def get(self, user_id: UUID, record_id: UUID) -> Record:
         """Возвращает запись владельца или единообразную ошибку отсутствия."""

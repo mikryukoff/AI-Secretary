@@ -109,6 +109,25 @@ class ProcessedUpdateORM(Base):
     processed_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
 
 
+class MCPCreationOperationORM(Base):
+    """Хранит отпечаток аргументов и UUID результата локального MCP Create."""
+
+    __tablename__ = "mcp_creation_operations"
+    __table_args__ = (
+        CheckConstraint(
+            "tool_name IN ('create_task', 'create_idea', 'create_note', 'create_plan')",
+            name="ck_mcp_creation_operations_tool",
+        ),
+    )
+
+    owner_id: Mapped[UUID] = mapped_column(ForeignKey("users.id"), primary_key=True)
+    operation_id: Mapped[UUID] = mapped_column(Uuid, primary_key=True)
+    tool_name: Mapped[str] = mapped_column(Text)
+    fingerprint: Mapped[str] = mapped_column(Text)
+    record_id: Mapped[UUID] = mapped_column(Uuid)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+
+
 class PlanORM(_OwnedColumns, Base):
     """Хранит план и календарную целевую дату в таблице plans."""
 

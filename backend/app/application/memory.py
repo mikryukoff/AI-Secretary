@@ -1,8 +1,11 @@
 from datetime import date
 from uuid import UUID
 
-from backend.app.application._records import _RecordsService, _validate_input
-from backend.app.application.telegram_updates import TelegramCreateKey
+from backend.app.application._records import (
+    CreateOperation,
+    _RecordsService,
+    _validate_input,
+)
 from backend.app.domain.memory import Idea, Note, Plan
 from backend.app.infrastructure.repositories.memory_repository import (
     IdeaRepository,
@@ -21,7 +24,7 @@ class IdeaService(_RecordsService[Idea]):
         self,
         user_id: UUID,
         *,
-        creation_operation_id: UUID | TelegramCreateKey,
+        creation_operation_id: CreateOperation,
         title: str,
         content: str,
         tags: tuple[str, ...] = (),
@@ -48,7 +51,7 @@ class NoteService(_RecordsService[Note]):
         self,
         user_id: UUID,
         *,
-        creation_operation_id: UUID | TelegramCreateKey,
+        creation_operation_id: CreateOperation,
         content: str,
         title: str | None = None,
         tags: tuple[str, ...] = (),
@@ -75,7 +78,7 @@ class PlanService(_RecordsService[Plan]):
         self,
         user_id: UUID,
         *,
-        creation_operation_id: UUID | TelegramCreateKey,
+        creation_operation_id: CreateOperation,
         title: str,
         description: str | None = None,
         target_date: date | None = None,

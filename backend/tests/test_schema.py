@@ -33,6 +33,7 @@ def test_domain_tables_registered_in_metadata() -> None:
         "notes",
         "plans",
         "processed_updates",
+        "mcp_creation_operations",
     }
 
 

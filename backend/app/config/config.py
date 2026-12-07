@@ -49,6 +49,14 @@ class TelegramSettings:
     disabled_commands: frozenset[str] = frozenset()
 
 
+@dataclass(frozen=True, slots=True)
+class MCPSettings:
+    """Фиксирует владельца процесса stdio и отключённые инструменты."""
+
+    owner: OwnerIdentity
+    disabled_tools: frozenset[str] = frozenset()
+
+
 def _load_settings(env_file: Path) -> dict[str, str | None]:
     """Объединяет локальный файл и окружение с приоритетом окружения."""
 
@@ -135,6 +143,19 @@ def load_telegram_settings(env_file: Path = ENV_FILE) -> TelegramSettings:
         owner_user_id=user_id,
         bot_token=token,
         disabled_commands=frozenset(
+            part.strip() for part in disabled.split(",") if part.strip()
+        ),
+    )
+
+
+def load_mcp_settings(env_file: Path = ENV_FILE) -> MCPSettings:
+    """Загружает профиль MCP и список отключений из доверенной конфигурации."""
+
+    settings = _load_settings(env_file)
+    disabled = settings.get("MCP_DISABLED_TOOLS") or ""
+    return MCPSettings(
+        owner=_load_owner_identity(settings),
+        disabled_tools=frozenset(
             part.strip() for part in disabled.split(",") if part.strip()
         ),
     )
