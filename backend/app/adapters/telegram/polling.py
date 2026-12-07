@@ -11,7 +11,7 @@ from aiogram.exceptions import (
     TelegramServerError,
 )
 from aiogram.types import LinkPreviewOptions, Update
-from sqlalchemy.exc import OperationalError
+from sqlalchemy.exc import DBAPIError, OperationalError
 from sqlalchemy.exc import TimeoutError as DatabaseTimeout
 
 from backend.app.adapters.telegram.commands import TelegramCommands, message_parts
@@ -57,7 +57,11 @@ async def _reply(commands: TelegramCommands, update: Update, bot_id: int) -> str
         try:
             async with timeout(10):
                 return await commands.reply(update, bot_id=bot_id)
-        except (OperationalError, DatabaseTimeout, OSError):
+        except (DBAPIError, DatabaseTimeout, OSError) as error:
+            if isinstance(error, DBAPIError) and not (
+                error.connection_invalidated or isinstance(error, OperationalError)
+            ):
+                raise
             if attempt == 2:
                 raise
             await sleep(2**attempt)
@@ -98,7 +102,7 @@ async def _handle(
                 ).warning("Telegram reply delivery failed")
                 return
             status = "replied"
-    except (OperationalError, DatabaseTimeout, OSError):
+    except (DBAPIError, DatabaseTimeout, OSError):
         log.bind(
             status="processing_failed", duration_ms=int((monotonic() - started) * 1000)
         ).warning("Telegram update remains unconfirmed")

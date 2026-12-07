@@ -204,29 +204,77 @@ def _error(code: str, correlation_id: UUID) -> types.CallToolResult:
     )
 
 
-def _limited_result(output: BaseModel, correlation_id: UUID) -> types.CallToolResult:
-    """Умещает максимальный префикс списка в байтовый лимит MCP."""
+def _wire_size(result: types.CallToolResult) -> int:
+    """Возвращает размер результата MCP в UTF-8."""
 
-    data = output.model_dump(mode="json")
-    result = _result(data)
-    if len(result.model_dump_json(by_alias=True).encode()) <= MAX_RESULT_BYTES:
-        return result
+    return len(result.model_dump_json(by_alias=True).encode("utf-8"))
+
+
+def _text_fits_budget(record: BaseModel, budget: int) -> bool:
+    """Отбрасывает заведомо большие поля до копирования и кодирования."""
+
+    # Текст передаётся дважды: в structuredContent и в совместимом content.
+    remaining = budget // 2
+    for _, value in record:
+        if not isinstance(value, (str, tuple)):
+            continue
+        for text in (value,) if isinstance(value, str) else value:
+            # Проверка длины ограничивает также объём временной UTF-8 строки.
+            if len(text) + 2 > remaining:
+                return False
+            size = len(text) if text.isascii() else len(text.encode("utf-8"))
+            remaining -= size + 2  # Кавычки вокруг JSON-строки.
+            if remaining < 0:
+                return False
+    return True
+
+
+def _bounded_page(page: schemas.Page) -> types.CallToolResult | None:
+    """Измеряет по одному элементу и кодирует только помещающийся префикс."""
+
+    items: list[dict[str, object]] = []
+    base_size = _wire_size(_result({"items": [], "has_more": True}))
+    completion_size = (
+        0
+        if page.has_more
+        else _wire_size(_result({"items": [], "has_more": False})) - base_size
+    )
+    remaining = MAX_RESULT_BYTES - base_size
+    for index, record in enumerate(page.items, start=1):
+        # Запятая между элементами появляется в каждом из двух представлений.
+        separator_size = 2 if items else 0
+        if not _text_fits_budget(record, remaining - separator_size):
+            break
+        item = record.model_dump(mode="json")
+        candidate = _result({"items": [item], "has_more": True})
+        item_size = _wire_size(candidate) - base_size + separator_size
+        # Полный список может потребовать больше байтов для has_more=false.
+        marker_size = completion_size if index == len(page.items) else 0
+        if item_size + marker_size > remaining:
+            break
+        remaining -= item_size
+        items.append(item)
+    if page.items and not items:
+        return None
+    return _result(
+        {"items": items, "has_more": page.has_more or len(items) < len(page.items)}
+    )
+
+
+def _limited_result(output: BaseModel, correlation_id: UUID) -> types.CallToolResult:
+    """Ограничивает сериализацию и проверяет итоговый размер перед отправкой."""
+
     if isinstance(output, schemas.Page):
-        items = data["items"]
-        left, right = 1, len(items) - 1
-        while left <= right:
-            count = (left + right) // 2
-            candidate = _result({"items": items[:count], "has_more": True})
-            if (
-                len(candidate.model_dump_json(by_alias=True).encode())
-                <= MAX_RESULT_BYTES
-            ):
-                result = candidate
-                left = count + 1
-            else:
-                right = count - 1
-        if right > 0:
-            return result
+        result = _bounded_page(output)
+    else:
+        record = output.root if isinstance(output, schemas.MemoryRecord) else output
+        result = (
+            _result(record.model_dump(mode="json"))
+            if _text_fits_budget(record, MAX_RESULT_BYTES)
+            else None
+        )
+    if result is not None and _wire_size(result) <= MAX_RESULT_BYTES:
+        return result
     return _error("response_too_large", correlation_id)
 
 

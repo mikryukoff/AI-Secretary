@@ -13,6 +13,8 @@ from mcp.shared.exceptions import MCPError
 from sqlalchemy import delete, select
 from sqlalchemy.ext.asyncio import async_sessionmaker
 
+from backend.app.adapters.mcp import schemas
+from backend.app.adapters.mcp import server as mcp_server
 from backend.app.adapters.mcp.__main__ import MAX_INPUT_BYTES, BoundedStdin
 from backend.app.adapters.mcp.server import (
     MAX_RESULT_BYTES,
@@ -108,6 +110,21 @@ async def test_unavailable_tool_is_denied_without_db(name: str) -> None:
         ),
         (
             "create_task",
+            {"title": "private-arg", "due_at": "1893456000"},
+            None,
+        ),
+        (
+            "create_task",
+            {"title": "private-arg", "due_at": "2026-12-07T12:00:00+0500"},
+            None,
+        ),
+        (
+            "create_task",
+            {"title": "private-arg", "due_at": "2026-12-07T12:00:00+00:60"},
+            None,
+        ),
+        (
+            "create_task",
             {"title": "x", "due_date": "2026-12-07", "due_at": "2026-12-07T12:00:00Z"},
             None,
         ),
@@ -134,6 +151,76 @@ async def test_invalid_tool_calls_return_safe_errors(name, arguments, meta) -> N
     assert UUID(result.structured_content["correlation_id"])
     assert "private-arg" not in result.model_dump_json()
     sessions.begin.assert_not_called()
+
+
+@pytest.mark.parametrize("as_page", [False, True])
+def test_oversized_record_is_rejected_before_encoding(
+    as_page: bool, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Оставляет префикс списка и не передаёт большую запись сериализатору."""
+
+    note = schemas.NoteRecord(
+        id=uuid4(),
+        version=1,
+        created_at=_clock.now(),
+        updated_at=_clock.now(),
+        title=None,
+        content='Первый элемент 📝 "\\',
+        tags=("проверка",),
+    )
+    large = note.model_copy(
+        update={"id": uuid4(), "content": "🧭" * (MAX_RESULT_BYTES // 6)}
+    )
+    encoded = Mock(wraps=mcp_server._result)
+    monkeypatch.setattr(mcp_server, "_result", encoded)
+    output = (
+        schemas.Page[schemas.NoteRecord](items=[note, large, note], has_more=False)
+        if as_page
+        else schemas.MemoryRecord(large)
+    )
+
+    result = mcp_server._limited_result(output, uuid4())
+
+    if as_page:
+        assert result.structured_content == {
+            "items": [note.model_dump(mode="json")],
+            "has_more": True,
+        }
+    else:
+        assert result.is_error
+        assert result.structured_content["code"] == "response_too_large"
+    for call in encoded.call_args_list:
+        data = call.args[0]
+        assert data.get("id") != str(large.id)
+        assert all(item["id"] != str(large.id) for item in data.get("items", []))
+
+
+def test_page_budget_counts_utf8_and_escapes(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Оставляет точный префикс с учётом UTF-8 и обоих представлений JSON."""
+
+    first = schemas.NoteRecord(
+        id=uuid4(),
+        version=1,
+        created_at=_clock.now(),
+        updated_at=_clock.now(),
+        title='"Журнал" 📝',
+        content="Строка\nсо слэшем \\",
+        tags=("🧭",),
+    )
+    second = first.model_copy(update={"id": uuid4()})
+    page = schemas.Page[schemas.NoteRecord](items=[first, second], has_more=False)
+    full_size = mcp_server._wire_size(mcp_server._result(page.model_dump(mode="json")))
+
+    monkeypatch.setattr(mcp_server, "MAX_RESULT_BYTES", full_size)
+    full = mcp_server._limited_result(page, uuid4())
+    assert full.structured_content == page.model_dump(mode="json")
+
+    prefix = {"items": [first.model_dump(mode="json")], "has_more": True}
+    prefix_size = mcp_server._wire_size(mcp_server._result(prefix))
+    monkeypatch.setattr(mcp_server, "MAX_RESULT_BYTES", prefix_size)
+    limited = mcp_server._limited_result(page, uuid4())
+    assert limited.structured_content == prefix
+    assert mcp_server._wire_size(limited) == prefix_size
 
 
 async def test_stdin_checks_bytes_before_decoding_or_parsing() -> None:

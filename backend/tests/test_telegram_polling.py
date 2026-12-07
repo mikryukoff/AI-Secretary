@@ -14,7 +14,7 @@ from aiogram.exceptions import (
 )
 from aiogram.methods import GetMe, GetUpdates, GetWebhookInfo, SendMessage
 from aiogram.types import Chat, Message, Update, User
-from sqlalchemy import delete
+from sqlalchemy import delete, func, select
 
 from backend.app.adapters.telegram import __main__ as entrypoint
 from backend.app.adapters.telegram import polling
@@ -184,6 +184,45 @@ async def test_poll_does_not_confirm_after_processing_failure(
         11,
         11,
         11,
+    ]
+
+
+@pytest.mark.integration
+async def test_poll_retries_invalidated_postgresql_connection(
+    database: Database, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Обрыв сессии повторяет тот же update и продвигает offset после успеха."""
+
+    backoff = AsyncMock()
+    monkeypatch.setattr(polling, "sleep", backoff)
+    update = _update(11, "/tasks")
+    bot = _bot([(update,), TelegramConflictError(GetUpdates(), "stop")])
+    attempts = 0
+
+    async def reply(actual_update: Update, *, bot_id: int) -> str:
+        """Прерывает только выделенное соединение первого вызова на тестовой БД."""
+
+        nonlocal attempts
+        attempts += 1
+        assert actual_update.update_id == update.update_id
+        assert bot_id == _BOT
+        async with database.session_factory.begin() as session:
+            pid = await session.scalar(select(func.pg_backend_pid()))
+            if attempts == 1:
+                async with database.session_factory.begin() as control:
+                    assert await control.scalar(select(func.pg_terminate_backend(pid)))
+            assert await session.scalar(select(1)) == 1
+        return "ответ"
+
+    with pytest.raises(TelegramConflictError):
+        await polling.poll(bot, Mock(reply=reply))
+
+    assert attempts == 2
+    backoff.assert_awaited_once_with(1)
+    bot.send_message.assert_awaited_once()
+    assert [call.kwargs["offset"] for call in bot.get_updates.await_args_list] == [
+        None,
+        12,
     ]
 
 

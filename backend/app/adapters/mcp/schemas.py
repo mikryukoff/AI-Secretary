@@ -1,4 +1,5 @@
 from datetime import UTC, date, datetime
+from re import compile as compile_pattern
 from typing import Annotated, Literal, Self
 from uuid import UUID
 
@@ -23,6 +24,10 @@ Tag = Annotated[str, StringConstraints(min_length=1, max_length=64)]
 Tags = Annotated[tuple[Tag, ...], Field(max_length=20)]
 Query = Annotated[str, StringConstraints(min_length=1, max_length=256)]
 RecordType = Literal["idea", "note", "plan"]
+_RFC3339_DATETIME = compile_pattern(
+    r"[0-9]{4}-[0-9]{2}-[0-9]{2}[Tt][0-9]{2}:[0-9]{2}:[0-9]{2}"
+    r"(?:\.[0-9]+)?(?:[Zz]|[+-](?:[01][0-9]|2[0-3]):[0-5][0-9])"
+)
 
 
 class Arguments(BaseModel):
@@ -52,6 +57,17 @@ class TaskCreate(Arguments):
     due_at: AwareDatetime | None = None
     priority: TaskPriority = TaskPriority.NORMAL
     plan_id: UUID | None = None
+
+    @field_validator("due_at", mode="before")
+    @classmethod
+    def parse_due_at(cls, value: object) -> datetime | None:
+        """Разбирает строку с датой, временем и смещением по RFC 3339."""
+
+        if value is None:
+            return None
+        if not isinstance(value, str) or not _RFC3339_DATETIME.fullmatch(value):
+            raise ValueError("Use an RFC 3339 datetime with a timezone")
+        return datetime.fromisoformat(value.upper())
 
     @field_validator("due_at")
     @classmethod
