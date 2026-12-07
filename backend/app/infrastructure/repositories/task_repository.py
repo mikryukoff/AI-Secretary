@@ -1,6 +1,8 @@
+from datetime import date, datetime
 from uuid import UUID
 
-from sqlalchemy import or_
+from sqlalchemy import Select, and_, literal, or_, select
+from sqlalchemy.sql.elements import ColumnElement
 
 from backend.app.domain.task import Task, TaskStatus
 from backend.app.infrastructure.db.models import TaskORM
@@ -43,6 +45,63 @@ class TaskRepository(_OwnedRepository[Task, TaskORM]):
         )
         filters = (matches,) if status is None else (matches, TaskORM.status == status)
         return await self._list(user_id, limit, *filters)
+
+    async def due_sections(
+        self,
+        user_id: UUID,
+        *,
+        local_day: date,
+        start: datetime,
+        end: datetime,
+        now: datetime,
+        limit: int,
+    ) -> tuple[list[Task], list[Task]]:
+        """Выбирает две непересекающиеся секции в одном снимке PostgreSQL."""
+
+        ordering = (
+            TaskORM.due_at.asc().nulls_last(),
+            TaskORM.due_date.asc().nulls_last(),
+            TaskORM.id.asc(),
+        )
+
+        def section(
+            name: str, predicate: ColumnElement[bool]
+        ) -> Select[tuple[UUID, str]]:
+            """Ограничивает число подходящих ID до объединения секций."""
+
+            return (
+                select(TaskORM.id, literal(name).label("section"))
+                .where(
+                    TaskORM.user_id == user_id,
+                    TaskORM.status.in_((TaskStatus.PENDING, TaskStatus.IN_PROGRESS)),
+                    predicate,
+                )
+                .order_by(*ordering)
+                .limit(limit)
+            )
+
+        today = section(
+            "today",
+            or_(
+                TaskORM.due_date == local_day,
+                and_(
+                    TaskORM.due_at >= start, TaskORM.due_at < end, TaskORM.due_at > now
+                ),
+            ),
+        )
+        overdue = section(
+            "overdue", or_(TaskORM.due_date < local_day, TaskORM.due_at <= now)
+        )
+        candidates = today.union_all(overdue).subquery()
+        rows = await self._session.execute(
+            select(TaskORM, candidates.c.section)
+            .join(candidates, TaskORM.id == candidates.c.id)
+            .order_by(*ordering)
+        )
+        sections: dict[str, list[Task]] = {"today": [], "overdue": []}
+        for row, name in rows:
+            sections[name].append(self._to_domain(row))
+        return sections["today"], sections["overdue"]
 
     @staticmethod
     def _to_row(record: Task) -> TaskORM:

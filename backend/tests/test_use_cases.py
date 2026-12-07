@@ -1,7 +1,7 @@
 import asyncio
 from collections.abc import AsyncIterator
 from dataclasses import dataclass
-from datetime import UTC, date, datetime
+from datetime import UTC, date, datetime, timedelta
 from typing import Any
 from unittest.mock import Mock
 from uuid import UUID, uuid4
@@ -71,6 +71,67 @@ async def test_creation_validates_deadlines_before_opening_transaction() -> None
             due_date=NOW.date(),
         )
     sessions.begin.assert_not_called()
+
+
+@pytest.mark.integration
+async def test_today_scopes_sorts_and_limits_both_sections(
+    database: Database, owner_ids: tuple[UUID, UUID]
+) -> None:
+    """Проверяет активные статусы, изоляцию и независимый лимит секций."""
+
+    owner_id, other_id = owner_ids
+    async with database.session_factory.begin() as session:
+        for user_id in owner_ids:
+            session.add(UserORM(id=user_id, timezone="Asia/Yekaterinburg"))
+        await session.flush()
+
+        def task(
+            title: str,
+            due_at: datetime,
+            *,
+            user_id: UUID = owner_id,
+            status: TaskStatus = TaskStatus.PENDING,
+        ) -> TaskORM:
+            """Готовит тестовую строку с допустимым состоянием и сроком."""
+
+            return TaskORM(
+                id=uuid4(),
+                user_id=user_id,
+                creation_operation_id=uuid4(),
+                title=title,
+                status=status,
+                due_at=due_at,
+                created_at=NOW,
+                updated_at=NOW,
+                completed_at=NOW if status is TaskStatus.DONE else None,
+            )
+
+        for index in reversed(range(12)):
+            session.add(task(f"today-{index}", NOW + timedelta(minutes=index + 1)))
+            session.add(
+                task(
+                    f"overdue-{index}",
+                    NOW - timedelta(minutes=20 - index),
+                    status=TaskStatus.IN_PROGRESS,
+                )
+            )
+        session.add_all(
+            [
+                task("чужая", NOW + timedelta(seconds=1), user_id=other_id),
+                task("завершена", NOW + timedelta(seconds=2), status=TaskStatus.DONE),
+                task("отменена", NOW - timedelta(hours=1), status=TaskStatus.CANCELLED),
+            ]
+        )
+
+    service = TaskService(database.session_factory, FixedClock())
+    today, overdue = await service.today(owner_id, limit=11)
+    assert [item.title for item in today] == [f"today-{index}" for index in range(11)]
+    assert [item.title for item in overdue] == [
+        f"overdue-{index}" for index in range(11)
+    ]
+    assert await service.today(owner_id, limit=0) == ([], [])
+    with pytest.raises(RecordNotFoundError):
+        await service.today(uuid4(), limit=11)
 
 
 @pytest.mark.parametrize("query", ["", "   "])

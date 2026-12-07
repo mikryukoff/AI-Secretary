@@ -46,6 +46,7 @@ class TelegramSettings:
     owner: OwnerIdentity
     owner_user_id: int
     bot_token: str = field(repr=False)
+    disabled_commands: frozenset[str] = frozenset()
 
 
 def _load_settings(env_file: Path) -> dict[str, str | None]:
@@ -128,4 +129,12 @@ def load_telegram_settings(env_file: Path = ENV_FILE) -> TelegramSettings:
     user_id = int(raw_user_id)
     if user_id > MAX_TELEGRAM_USER_ID:
         raise ValueError("TELEGRAM_OWNER_USER_ID exceeds the Telegram ID range.")
-    return TelegramSettings(owner=owner, owner_user_id=user_id, bot_token=token)
+    disabled = settings.get("TELEGRAM_DISABLED_COMMANDS") or ""
+    return TelegramSettings(
+        owner=owner,
+        owner_user_id=user_id,
+        bot_token=token,
+        disabled_commands=frozenset(
+            part.strip() for part in disabled.split(",") if part.strip()
+        ),
+    )

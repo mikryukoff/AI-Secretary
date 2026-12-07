@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from datetime import date, datetime
+from datetime import UTC, date, datetime, time, timedelta
 from uuid import UUID
 
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -17,6 +17,7 @@ from backend.app.domain._validation import require_text
 from backend.app.domain.task import Task, TaskPriority, TaskStatus
 from backend.app.infrastructure.repositories.memory_repository import PlanRepository
 from backend.app.infrastructure.repositories.task_repository import TaskRepository
+from backend.app.infrastructure.repositories.user_repository import UserRepository
 
 
 def _validate_status(status: TaskStatus | None) -> None:
@@ -105,4 +106,29 @@ class TaskService(_RecordsService[Task]):
             await _require_owner(session, user_id)
             return await TaskRepository(session).search(
                 user_id, query.strip(), status=status, limit=limit
+            )
+
+    async def today(
+        self, user_id: UUID, *, limit: int
+    ) -> tuple[list[Task], list[Task]]:
+        """Возвращает задачи текущего локального дня и просроченные отдельно."""
+
+        _validate_selection(user_id, limit)
+        async with self._sessions.begin() as session:
+            owner = await UserRepository(session).get(user_id)
+            if owner is None:
+                raise RecordNotFoundError("Owner not found")
+            now = self._clock.now().astimezone(UTC)
+            local_day = now.astimezone(owner.timezone).date()
+            start = datetime.combine(local_day, time.min, owner.timezone)
+            end = datetime.combine(
+                local_day + timedelta(days=1), time.min, owner.timezone
+            )
+            return await TaskRepository(session).due_sections(
+                user_id,
+                local_day=local_day,
+                start=start.astimezone(UTC),
+                end=end.astimezone(UTC),
+                now=now,
+                limit=limit,
             )

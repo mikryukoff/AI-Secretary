@@ -20,10 +20,20 @@ def build_database_url(settings: DatabaseSettings) -> URL:
 class Database:
     """Хранит асинхронный движок PostgreSQL и фабрику сессий приложения."""
 
-    def __init__(self, url: URL) -> None:
+    def __init__(self, url: URL, *, timeout: float | None = None) -> None:
         """Настраивает движок и фабрику сессий без немедленного подключения."""
 
-        self.engine = create_async_engine(url, pool_pre_ping=True, hide_parameters=True)
+        options = (
+            {
+                "pool_timeout": timeout,
+                "connect_args": {"timeout": timeout, "command_timeout": timeout},
+            }
+            if timeout is not None
+            else {}
+        )
+        self.engine = create_async_engine(
+            url, pool_pre_ping=True, hide_parameters=True, **options
+        )
         self.session_factory = async_sessionmaker(
             self.engine, expire_on_commit=False, autoflush=False
         )

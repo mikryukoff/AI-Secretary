@@ -13,7 +13,7 @@ Secretary — персональный помощник, который пост
 ## Компоненты и границы
 
 - Путь Foundation проходит через FastAPI → application use cases → repositories → PostgreSQL. Создание и чтение проверяют доступ владельца, параметры и область данных. Изменение существующих записей, завершение, отмена и удаление открываются после реализации подтверждений.
-- Итерация 2 — Telegram long polling и локальный MCP stdio вызывают application use cases напрямую через свои адаптеры.
+- Итерация 2 — Telegram long polling на aiogram и локальный MCP stdio вызывают application use cases напрямую через свои адаптеры. Развитие Telegram-бота использует aiogram.
 - Итерация 3 — Telegram передаёт запрос Scope Guard и LangGraph. Для чтения граф использует MCP Read-only. Для записи граф формирует предложение, а Trusted Executor после серверного подтверждения вызывает application.
 - FastAPI, Telegram и MCP server — входные адаптеры, бизнес-логика не дублируется. Worker вызывает application напрямую.
 - Соглашение Common: api/adapters → application → domain ← infrastructure; application может импортировать infrastructure, но не api/adapters. Infrastructure не импортирует application, api или adapters. Входные адаптеры выполняют бизнес-операции только через application.
