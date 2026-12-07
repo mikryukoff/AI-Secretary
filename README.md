@@ -8,6 +8,8 @@ AI-Secretary — локальный помощник для одного вла�
 
 Foundation завершена. Итоговый прогон, восстановление БД и результаты эксперимента с локальной LLM зафиксированы в [плане итерации](docs/iterations/01-foundation.md#итоговое-ревью-sec-012).
 
+Telegram на aiogram, локальные MCP-сервер и клиент прошли сквозные проверки второй итерации. Финальная приёмка ожидает [ручной проверки на отдельном Telegram-боте](docs/iterations/02-telegram-mcp.md#ручная-проверка-telegram).
+
 ## Запуск на Windows
 
 Нужны Python 3.13, uv и запущенный Docker Desktop в режиме Linux-контейнеров. Команды выполняются из корня репозитория.
@@ -137,6 +139,6 @@ try {
 ## Документация
 
 - [Архитектура](docs/architecture.md) и [решения ADR](docs/adr/README.md)
-- [План Foundation](docs/iterations/01-foundation.md) и [чек-лист готовности](CHECK_LIST.md)
+- [План Foundation](docs/iterations/01-foundation.md), [Telegram + MCP](docs/iterations/02-telegram-mcp.md) и [чек-лист готовности](CHECK_LIST.md)
 - [Roadmap](docs/roadmap.md)
-- [Инструкции и правила агентов](AGENTS.md)
+- Локальные инструкции агента хранятся в `AGENTS.md`.
