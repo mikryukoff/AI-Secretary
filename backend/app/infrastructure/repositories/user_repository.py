@@ -1,6 +1,7 @@
 from uuid import UUID
 from zoneinfo import ZoneInfo
 
+from sqlalchemy import update
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -44,15 +45,21 @@ class UserRepository:
         return self._to_domain(row)
 
     async def bind_telegram(self, user: User) -> User | None:
-        """Вставляет профиль или заполняет пустую привязку, сохраняя остальные поля."""
+        """Создаёт профиль по UUID и атомарно заполняет его пустую привязку."""
 
-        statement = insert(UserORM).values(**self._values(user))
+        values = self._values(user)
+        values["telegram_user_id"] = None
+        # На первом шаге конкуренция разрешается только по ключу профиля.
+        await self._session.execute(
+            insert(UserORM)
+            .values(**values)
+            .on_conflict_do_nothing(index_elements=[UserORM.id])
+        )
         row = await self._session.scalar(
-            statement.on_conflict_do_update(
-                index_elements=[UserORM.id],
-                set_={"telegram_user_id": statement.excluded.telegram_user_id},
-                where=UserORM.telegram_user_id.is_(None),
-            ).returning(UserORM)
+            update(UserORM)
+            .where(UserORM.id == user.id, UserORM.telegram_user_id.is_(None))
+            .values(telegram_user_id=user.telegram_user_id)
+            .returning(UserORM)
         )
         if row is None:
             return await self.get(user.id)
